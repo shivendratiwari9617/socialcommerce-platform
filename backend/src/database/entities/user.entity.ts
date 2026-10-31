@@ -114,6 +114,17 @@ export class User extends BaseEntity {
   @Column({ type: 'jsonb', name: 'privacy_settings', nullable: true, default: () => "'{}'" })
   privacySettings: Record<string, string>;
 
+  // Pro access lasts until this moment; null means never subscribed
+  @Column({ type: 'timestamptz', name: 'pro_until', nullable: true })
+  proUntil: Date | null;
+
+  @Column({ type: 'varchar', length: 24, name: 'profile_theme', default: 'default' })
+  profileTheme: string;
+
+  // Link-in-bio list: [{ label, url }]
+  @Column({ type: 'jsonb', name: 'profile_links', default: () => "'[]'" })
+  profileLinks: Array<{ label: string; url: string }>;
+
   // Stats — denormalized for fast reads, updated by triggers/workers
   @Column({ type: 'integer', name: 'followers_count', default: 0 })
   followersCount: number;

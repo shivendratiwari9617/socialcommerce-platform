@@ -21,7 +21,7 @@
 |-------|-------|----------------|--------|
 | 1 | Social core + storefront basics | Business tool subscriptions | ✅ **Passed local gate (2026-11-01):** 77/77 API checks plus browser checks. Remaining Phase 1 rows marked ⬜ are backlog items (group chat, carousels, polls, 2FA, etc.), not blockers for Phase 2 |
 | 2 | Transactions | Marketplace commission | ✅ **Passed local gate (2026-11-01):** 83/83 API checks plus a full buy, sell, ship and book run in the browser (test-mode payments). Not done: Stripe.js card form, payouts, webhooks (need a Stripe account), plus backlog rows (variants, shipping rates, reviews, disputes) |
-| 3 | Power-user tier | Freemium subscriptions | ⬜ Not started |
+| 3 | Power-user tier | Freemium subscriptions | ✅ **Passed local gate (2026-11-01):** 66/66 API checks plus browser checks, Phases 1 and 2 re-run green. Core Pro tier done (subscription, badge, insights, pins, themes, links, drafts, scheduling). Not done: card billing (needs Stripe Billing), creator subscriptions, higher-quality uploads, ad-free (no ads exist yet), bulk tools |
 | 4 | Scale-dependent monetisation | Advertising | ⬜ Not started |
 | 5 | Data and insights | B2B reports | ⬜ Not started |
 | 6 | Advanced differentiators | Mixed | ⬜ Proposed |
@@ -186,6 +186,8 @@ These block meaningful testing, so fix them first.
 | 19 | 2 | Order and booking lists showed no business, product or buyer names | Medium | ✅ Fixed |
 | 20 | 2 | Notifications without an actor were prefixed with "Someone" | Low | ✅ Fixed |
 | 21 | 2 | Analytics page was locked to "business" profile type even for users who own a store | Low | ✅ Fixed |
+| 22 | 3 | Raw `UPDATE ... RETURNING` through the ORM returns `[rows, count]`, so the first scheduler version published nothing | High | ✅ Fixed, with recovery of rows stuck in publishing |
+| 23 | 3 | Phase 3 scheduler test raced the minute scheduler | Low | ✅ Fixed in the test |
 
 ### A.9 Features that blocked local testing
 
@@ -280,7 +282,7 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 | Multi-image carousel posts | ⬜ | Backend stores multiple media, UI is single-file |
 | Edit post and edit history | ⬜ | |
 | Delete post from the UI | 🟡 | Soft delete exists in the backend, confirm UI exposure |
-| Post drafts and scheduling | ⬜ | Also listed in Phase 3 as a power-user feature |
+| Post drafts and scheduling | 🟡 | Built in Phase 3 (text only) |
 | Mentions (`@username`) in captions and comments | ⬜ | Tagging exists, inline mentions do not |
 | Link previews | ⬜ | |
 | Reels / short-video feed with vertical swipe | ⬜ | Advanced feature, see Phase 6 ideas |
@@ -447,16 +449,16 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Subscription plans and billing (Stripe Billing) | ⬜ | |
-| Pro badge | ⬜ | |
-| Advanced profile customisation (themes, layouts) | ⬜ | |
-| Higher-quality uploads (larger files, HD video) | ⬜ | |
-| Post scheduling and drafts | ⬜ | |
-| Ad-free browsing | ⬜ | |
-| Advanced analytics on own content (reach, audience, best times) | ⬜ | `topPosts` endpoint exists, no UI |
+| Subscription plans and billing (Stripe Billing) | 🟡 | Pro plan, $9.99 per 30 days (`PRO_PRICE_USD`), subscribe, cancel, resume, hourly renewal and expiry job, payment recorded. Mock billing only: card billing needs Stripe Billing and is refused when `PAYMENTS_MODE=stripe` |
+| Pro badge | ✅ | Shown next to the name on profiles |
+| Advanced profile customisation (themes, layouts) | 🟡 | Six cover themes and up to 8 bio links (http and https only). No custom layouts |
+| Higher-quality uploads (larger files, HD video) | ⬜ | Same limits for everyone today |
+| Post scheduling and drafts | 🟡 | Drafts free, scheduling Pro, scheduler runs every minute and is safe across API and worker. **Text only**: media is not stored with drafts yet |
+| Ad-free browsing | ⬜ | No ads exist yet; becomes real in Phase 4 |
+| Advanced analytics on own content (reach, audience, best times) | 🟡 | Insights page: totals, engagement rate, follower growth, top posts, 7/30/90 days. No audience demographics or best-time analysis |
 | Creator subscriptions (fans pay for exclusive content) | ⬜ | |
 | Subscriber-only posts and stories | ⬜ | |
-| Pinned posts, link-in-bio page | ⬜ | |
+| Pinned posts, link-in-bio page | 🟡 | Pinned posts (1 free, 3 Pro) done. Link-in-bio is a list of links on the profile, not a separate public page |
 | Bulk actions and content library | ⬜ | |
 
 ---

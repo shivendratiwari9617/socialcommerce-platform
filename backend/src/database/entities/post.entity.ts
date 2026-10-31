@@ -62,6 +62,10 @@ export class Post extends BaseEntity {
   @Column({ type: 'float', name: 'feed_score', default: 0 })
   feedScore: number;
 
+  // Set while the post is pinned to the author's profile
+  @Column({ type: 'timestamptz', name: 'pinned_at', nullable: true })
+  pinnedAt: Date | null;
+
   @Column({ type: 'boolean', name: 'is_pinned', default: false })
   isPinned: boolean;
 

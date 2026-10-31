@@ -24,6 +24,9 @@ import BusinessProfilePage from './pages/business/BusinessProfilePage';
 import StorefrontPage from './pages/business/StorefrontPage';
 import BusinessSetupPage from './pages/business/BusinessSetupPage';
 import SellerDashboardPage from './pages/business/SellerDashboardPage';
+import ProPage from './pages/ProPage';
+import InsightsPage from './pages/analytics/InsightsPage';
+import ScheduledPostsPage from './pages/ScheduledPostsPage';
 import CheckoutPage from './pages/commerce/CheckoutPage';
 import OrdersPage from './pages/commerce/OrdersPage';
 import AnalyticsDashboardPage from './pages/analytics/AnalyticsDashboardPage';
@@ -64,6 +67,9 @@ export default function App() {
         <Route path="/posts/:id" element={<PostPage />} />
         <Route path="/business/setup" element={<BusinessSetupPage />} />
         <Route path="/seller" element={<SellerDashboardPage />} />
+        <Route path="/pro" element={<ProPage />} />
+        <Route path="/insights" element={<InsightsPage />} />
+        <Route path="/scheduled" element={<ScheduledPostsPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/storefront/:bizId" element={<StorefrontPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

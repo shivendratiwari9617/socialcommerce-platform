@@ -129,7 +129,8 @@ export class FeedService {
       .where('p.user_id = :userId', { userId: targetUserId })
       .andWhere('p.visibility IN (:...vis)', { vis: visibility })
       .andWhere('p.deleted_at IS NULL')
-      .orderBy('p.createdAt', 'DESC')
+      .orderBy('p.pinnedAt', 'DESC', 'NULLS LAST')
+      .addOrderBy('p.createdAt', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();

@@ -22,6 +22,8 @@ import { HealthModule } from './modules/health/health.module';
 import { StorageModule } from './common/storage/storage.module';
 import { AuditModule } from './common/audit/audit.module';
 import { MailModule } from './common/mail/mail.module';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
+import { ScheduledPostsModule } from './modules/scheduled-posts/scheduled-posts.module';
 import { entities } from './database/entities';
 
 @Module({
@@ -98,6 +100,8 @@ import { entities } from './database/entities';
     CommerceModule,
     AnalyticsModule,
     ModerationModule,
+    SubscriptionsModule,
+    ScheduledPostsModule,
   ],
 })
 export class AppModule {}

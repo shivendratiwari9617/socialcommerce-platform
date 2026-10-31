@@ -3,12 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { usersApi, feedApi, socialApi } from '../api';
 import { useAuthStore } from '../store/auth.store';
-import { MapPin, Link as LinkIcon, Calendar, Lock, Loader2, Settings, UserCheck, UserPlus, Clock, Heart } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, Lock, Loader2, Settings, UserCheck, UserPlus, Clock, Heart, Pin } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import FollowListModal from '../components/profile/FollowListModal';
 import PostListModal from '../components/profile/PostListModal';
 import TipModal from '../components/profile/TipModal';
+import { ProBadge, PROFILE_THEMES, isPro } from '../components/profile/ProBadge';
+import { pinApi } from '../api/pro';
 
 function ConnectionAction({ userData, onRequest }: Readonly<{ userData: any; onRequest: () => void }>) {
   if (userData.connectionStatus === 'connected') {
@@ -34,14 +36,15 @@ function ConnectionAction({ userData, onRequest }: Readonly<{ userData: any; onR
   return null;
 }
 
-function PostsGrid({ posts }: Readonly<{ posts: any[] }>) {
+function PostsGrid({ posts, isOwn, onTogglePin }: Readonly<{ posts: any[]; isOwn: boolean; onTogglePin: (post: any) => void }>) {
   return (
     <div className="p-4 grid grid-cols-3 gap-1">
       {posts.map((post: any) => {
         const cover = post.media?.[0];
         const coverUrl = cover?.thumbnailUrl || cover?.thumbnail_url || cover?.mediaUrl || cover?.media_url;
         return (
-          <Link key={post.id} to={`/posts/${post.id}`} className="aspect-square bg-gray-100 rounded overflow-hidden block">
+          <div key={post.id} className="relative">
+          <Link to={`/posts/${post.id}`} className="aspect-square bg-gray-100 rounded overflow-hidden block">
             {post.type === 'text' || !coverUrl ? (
               <div className="w-full h-full flex items-center justify-center p-2 bg-gradient-to-br from-brand-50 to-purple-50">
                 <p className="text-xs text-center text-gray-700 line-clamp-4">{post.caption}</p>
@@ -50,6 +53,19 @@ function PostsGrid({ posts }: Readonly<{ posts: any[] }>) {
               <img src={coverUrl} alt="" className="w-full h-full object-cover" />
             )}
           </Link>
+          {isOwn ? (
+            <button
+              onClick={() => onTogglePin(post)}
+              aria-label={post.pinnedAt ? 'Unpin post' : 'Pin post'}
+              title={post.pinnedAt ? 'Unpin' : 'Pin to profile'}
+              className={`absolute top-1 right-1 p-1 rounded-full ${post.pinnedAt ? 'bg-brand-500 text-white' : 'bg-white/80 text-gray-600 hover:bg-white'}`}
+            >
+              <Pin size={12} />
+            </button>
+          ) : post.pinnedAt && (
+            <span className="absolute top-1 right-1 p-1 rounded-full bg-brand-500 text-white" title="Pinned"><Pin size={12} /></span>
+          )}
+          </div>
         );
       })}
     </div>
@@ -116,6 +132,16 @@ export default function ProfilePage() {
     }
   };
 
+  const togglePin = async (post: any) => {
+    try {
+      await (post.pinnedAt ? pinApi.unpin(post.id) : pinApi.pin(post.id));
+      qc.invalidateQueries({ queryKey: ['posts'] });
+    } catch (err: any) {
+      const msg = err.response?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : msg || 'Could not change the pin');
+    }
+  };
+
   const handleRequestConnection = async () => {
     if (!userData) return;
     try {
@@ -153,13 +179,13 @@ export default function ProfilePage() {
 
   let postsSection: JSX.Element | null = null;
   if (!previewOnly) {
-    postsSection = canViewPosts ? <PostsGrid posts={postsData || []} /> : <PrivatePlaceholder />;
+    postsSection = canViewPosts ? <PostsGrid posts={postsData || []} isOwn={isOwnProfile} onTogglePin={togglePin} /> : <PrivatePlaceholder />;
   }
 
   return (
     <div className="max-w-2xl mx-auto">
       {/* Cover */}
-      <div className="h-48 bg-gradient-to-r from-brand-400 to-purple-400 relative">
+      <div className={`h-48 relative ${(PROFILE_THEMES[userData.profileTheme] ?? PROFILE_THEMES.default).cover}`}>
         {!previewOnly && userData.coverUrl && (
           <img src={userData.coverUrl} alt="" className="w-full h-full object-cover" />
         )}
@@ -187,6 +213,7 @@ export default function ProfilePage() {
 
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-bold">{userData.displayName}</h1>
+          {isPro(userData) && <ProBadge />}
           {userData.isPrivate && <Lock size={14} className="text-gray-400" />}
         </div>
         <p className="text-gray-500">@{userData.username}</p>
@@ -198,6 +225,13 @@ export default function ProfilePage() {
         ) : (
           <>
             {userData.bio && <p className="mt-2 text-sm">{userData.bio}</p>}
+            {isPro(userData) && (userData.profileLinks || []).length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                {userData.profileLinks.map((l: any) => (
+                  <a key={`${l.label}-${l.url}`} href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="text-sm px-3 py-1 rounded-full border border-gray-200 hover:bg-gray-50 text-brand-700">{l.label}</a>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-sm text-gray-500">
               {userData.location && <span className="flex items-center gap-1"><MapPin size={12} />{userData.location}</span>}

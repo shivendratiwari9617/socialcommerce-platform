@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, DataSource, In, Not, IsNull } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 
@@ -8,6 +8,7 @@ import { Post, PostMedia, Hashtag, PostHashtag, PostType, PostVisibility } from 
 import { Follow } from '../../database/entities/social.entity';
 import { Block } from '../../database/entities/moderation.entity';
 import { User } from '../../database/entities/user.entity';
+import { isProUser } from '../auth/guards/pro.guard';
 import { AuditService } from '../../common/audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
@@ -215,6 +216,30 @@ export class PostsService {
     });
     await this.attachMedia(items);
     return paginate(items, total, page, limit);
+  }
+
+  /** Free accounts can pin 1 post, Pro accounts 3. */
+  async pin(postId: string, userId: string): Promise<Post> {
+    const post = await this.postRepo.findOne({ where: { id: postId } });
+    if (!post || post.userId !== userId) throw new NotFoundException('Post not found');
+    if (post.pinnedAt) return post;
+
+    const user = await this.dataSource.getRepository(User).findOne({ where: { id: userId }, select: ['id', 'proUntil'] });
+    const pro = isProUser(user ?? undefined);
+    const limit = pro ? 3 : 1;
+    const pinned = await this.postRepo.count({ where: { userId, pinnedAt: Not(IsNull()) } });
+    if (pinned >= limit) {
+      throw new BadRequestException(pro ? 'You can pin up to 3 posts' : 'Free accounts can pin 1 post. Upgrade to Pro to pin up to 3');
+    }
+    post.pinnedAt = new Date();
+    await this.postRepo.update({ id: postId }, { pinnedAt: post.pinnedAt });
+    return post;
+  }
+
+  async unpin(postId: string, userId: string): Promise<void> {
+    const post = await this.postRepo.findOne({ where: { id: postId } });
+    if (!post || post.userId !== userId) throw new NotFoundException('Post not found');
+    await this.postRepo.update({ id: postId }, { pinnedAt: null });
   }
 
   async softDelete(postId: string, userId: string, ipAddress: string): Promise<void> {

@@ -64,6 +64,19 @@ export class PostsController {
     return this.postsService.repost(id, req.user.id, dto.caption ?? null, ip);
   }
 
+  @Post(':id/pin')
+  @ApiOperation({ summary: 'Pin a post to your profile (1 for free accounts, 3 for Pro)' })
+  pin(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.postsService.pin(id, req.user.id);
+  }
+
+  @Delete(':id/pin')
+  @ApiOperation({ summary: 'Unpin a post' })
+  async unpin(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    await this.postsService.unpin(id, req.user.id);
+    return { pinned: false };
+  }
+
   @Delete(':id')
   @ApiOperation({ summary: 'Soft-delete a post' })
   deletePost(@Param('id', ParseUUIDPipe) id: string, @Req() req: any, @Ip() ip: string) {

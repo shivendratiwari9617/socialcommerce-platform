@@ -15,10 +15,14 @@ import {
 } from './commerce.entity';
 import { AnalyticsEvent } from './analytics.entity';
 import { AuthToken } from './auth-token.entity';
+import { Subscription } from './subscription.entity';
+import { ScheduledPost } from './scheduled-post.entity';
 
 export const entities = [
   AuditLog,
   AuthToken,
+  Subscription,
+  ScheduledPost,
   User,
   Post,
   PostMedia,

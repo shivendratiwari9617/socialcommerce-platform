@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { useCartStore, cartCount } from '../../store/cart.store';
@@ -21,11 +21,11 @@ const navItems = [
   { to: '/checkout', icon: ShoppingCart, label: 'Cart' },
   { to: '/seller', icon: Store, label: 'Sell' },
   { to: '/analytics', icon: BarChart2, label: 'Analytics' },
+  { to: '/pro', icon: Crown, label: 'Pro' },
 ];
 
 // Coming-soon roadmap items with feature flags
 const comingSoonItems = [
-  { label: 'Pro Tier', phase: 'Phase 3', featureFlag: 'VITE_FEATURE_PRO_TIER' },
   { label: 'Ad Manager', phase: 'Phase 4', featureFlag: 'VITE_FEATURE_AD_MANAGER' },
   { label: 'Trend Insights', phase: 'Phase 5', featureFlag: 'VITE_FEATURE_TREND_INSIGHTS' },
 ];

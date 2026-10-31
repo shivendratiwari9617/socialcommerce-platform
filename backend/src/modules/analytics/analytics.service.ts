@@ -99,6 +99,50 @@ export class AnalyticsService {
     };
   }
 
+  /** Reach and engagement for a creator's own posts over a window, plus follower growth. */
+  async getCreatorInsights(userId: string, requestedDays = 30) {
+    const days = Number.isFinite(requestedDays) ? Math.min(Math.max(Math.trunc(requestedDays), 1), 365) : 30;
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const [totals, topPosts, growth, followers] = await Promise.all([
+      this.dataSource.query(
+        `SELECT COUNT(*)::int AS posts, COALESCE(SUM(views_count),0)::int AS views, COALESCE(SUM(likes_count),0)::int AS likes,
+                COALESCE(SUM(comments_count),0)::int AS comments, COALESCE(SUM(shares_count),0)::int AS shares,
+                COALESCE(SUM(saves_count),0)::int AS saves, COALESCE(SUM(reposts_count),0)::int AS reposts
+         FROM posts WHERE user_id = $1 AND created_at >= $2 AND deleted_at IS NULL`,
+        [userId, since],
+      ),
+      this.dataSource.query(
+        `SELECT id, LEFT(COALESCE(caption, ''), 120) AS caption, created_at AS "createdAt", views_count AS views, likes_count AS likes,
+                comments_count AS comments, shares_count AS shares, saves_count AS saves,
+                (likes_count + comments_count * 2 + shares_count * 3 + saves_count * 2) AS engagement
+         FROM posts WHERE user_id = $1 AND created_at >= $2 AND deleted_at IS NULL
+         ORDER BY engagement DESC, created_at DESC LIMIT 10`,
+        [userId, since],
+      ),
+      this.dataSource.query(
+        `SELECT DATE(created_at) AS date, COUNT(*)::int AS gained FROM follows
+         WHERE following_id = $1 AND created_at >= $2 AND deleted_at IS NULL AND is_accepted = true
+         GROUP BY DATE(created_at) ORDER BY date ASC`,
+        [userId, since],
+      ),
+      this.dataSource.query(`SELECT followers_count AS followers FROM users WHERE id = $1`, [userId]),
+    ]);
+
+    const t = totals[0] ?? {};
+    const interactions = (t.likes ?? 0) + (t.comments ?? 0) + (t.shares ?? 0) + (t.saves ?? 0);
+    const followerCount = followers[0]?.followers ?? 0;
+    return {
+      period: { days, since },
+      totals: { ...t, interactions },
+      // Interactions per post per follower; views are not tracked on every surface so followers are the base
+      engagementRate: t.posts && followerCount ? Math.round((interactions / t.posts / followerCount) * 10000) / 100 : 0,
+      followers: followerCount,
+      followerGrowth: growth,
+      topPosts,
+    };
+  }
+
   async getTopPerformingPosts(userId: string, limit = 10) {
     return this.postRepo.find({
       where: { userId },

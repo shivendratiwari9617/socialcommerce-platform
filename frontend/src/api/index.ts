@@ -186,6 +186,7 @@ export const commerceApi = {
 
 // ── Analytics ─────────────────────────────────────────────────────────
 export const analyticsApi = {
+  insights: (days?: number) => api.get('/analytics/me/insights', { params: { days } }),
   businessDashboard: (bizId: string, days?: number) => api.get(`/analytics/business/${bizId}/dashboard`, { params: { days } }),
   topPosts: (limit?: number) => api.get('/analytics/me/top-posts', { params: { limit } }),
 };

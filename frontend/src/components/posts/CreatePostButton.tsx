@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { PlusSquare, X, Image, Type, Video } from 'lucide-react';
 import { postsApi } from '../../api';
 import toast from 'react-hot-toast';
@@ -91,6 +92,10 @@ export default function CreatePostButton() {
             )}
 
             <TagPeopleInput selected={taggedUserIds} onChange={setTaggedUserIds} />
+
+            <Link to="/scheduled" onClick={() => setOpen(false)} className="block text-center text-xs text-brand-600 hover:underline">
+              Schedule for later or save as a draft
+            </Link>
 
             <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full">
               {submitting ? 'Posting…' : 'Post'}
