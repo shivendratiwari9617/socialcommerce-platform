@@ -21,6 +21,7 @@ import { ModerationModule } from './modules/moderation/moderation.module';
 import { HealthModule } from './modules/health/health.module';
 import { StorageModule } from './common/storage/storage.module';
 import { AuditModule } from './common/audit/audit.module';
+import { MailModule } from './common/mail/mail.module';
 import { entities } from './database/entities';
 
 @Module({
@@ -80,6 +81,7 @@ import { entities } from './database/entities';
     // Shared infrastructure
     StorageModule,
     AuditModule,
+    MailModule,
 
     // Feature modules
     HealthModule,

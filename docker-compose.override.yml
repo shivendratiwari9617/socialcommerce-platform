@@ -16,6 +16,10 @@ services:
       - ./frontend/public:/app/public:cached
     environment:
       - NODE_ENV=development
+      # Windows bind mounts do not deliver file-change events, so poll instead
+      - CHOKIDAR_USEPOLLING=true
+      - CHOKIDAR_INTERVAL=1000
+      - WATCHPACK_POLLING=true
       # relative paths so they resolve against whatever host/IP the browser used to load the page
       - VITE_API_URL=/api
       - VITE_WS_URL=/ws
@@ -28,6 +32,10 @@ services:
       - ./backend/src:/app/src:cached
     environment:
       - NODE_ENV=development
+      # Windows bind mounts do not deliver file-change events, so poll instead
+      - CHOKIDAR_USEPOLLING=true
+      - TSC_WATCHFILE=PriorityPollingInterval
+      - TSC_WATCHDIRECTORY=DynamicPriorityPolling
     command: ["npm", "run", "start:dev"]
 
   worker:

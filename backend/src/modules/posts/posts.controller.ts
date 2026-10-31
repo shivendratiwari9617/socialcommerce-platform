@@ -36,8 +36,9 @@ export class PostsController {
   getByUser(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Query() pagination: PaginationDto,
+    @Req() req: any,
   ) {
-    return this.postsService.findByUser(userId, pagination);
+    return this.postsService.findByUser(userId, pagination, req.user.id);
   }
 
   @Get(':id')

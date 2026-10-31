@@ -14,9 +14,11 @@ import {
   Transaction,
 } from './commerce.entity';
 import { AnalyticsEvent } from './analytics.entity';
+import { AuthToken } from './auth-token.entity';
 
 export const entities = [
   AuditLog,
+  AuthToken,
   User,
   Post,
   PostMedia,

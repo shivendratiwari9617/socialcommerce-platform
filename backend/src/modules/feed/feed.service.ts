@@ -42,10 +42,8 @@ export class FeedService {
   }
 
   /**
-   * Chronological feed with basic ranking boost for recency + engagement.
-   * Shows every public post from any user (not just follows), plus
-   * followers-only posts from accounts the viewer follows, newest first
-   * so a fresh post from anyone reaches everyone's feed immediately.
+   * Home feed: the viewer's own posts plus public/followers-only posts from accounts they follow,
+   * newest first. Public posts from everyone else live in the Discover feed.
    * Never returns unbounded result sets — always paginated.
    */
   async getHomeFeed(userId: string, pagination: PaginationDto) {
@@ -64,10 +62,10 @@ export class FeedService {
       .leftJoinAndSelect('p.user', 'u')
       .leftJoinAndSelect('p.originalPost', 'op')
       .leftJoinAndSelect('op.user', 'ou')
-      .where(
-        '(p.visibility = :publicVis) OR (p.user_id IN (:...ids) AND p.visibility IN (:...followVis))',
-        { publicVis: 'public', ids: followingIds, followVis: ['public', 'followers'] },
-      )
+      .where('p.user_id IN (:...ids) AND p.visibility IN (:...visibilities)', {
+        ids: followingIds,
+        visibilities: ['public', 'followers'],
+      })
       .andWhere('p.deleted_at IS NULL')
       .orderBy('p.createdAt', 'DESC')
       .addOrderBy('p.feedScore', 'DESC')

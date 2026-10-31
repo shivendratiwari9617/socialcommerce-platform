@@ -4,9 +4,9 @@ import {
   BarChart2, LogOut, Menu, X, PlusSquare, Settings,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
-import { authApi } from '../../api';
+import { authApi, notifApi } from '../../api';
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 
@@ -22,7 +22,6 @@ const navItems = [
 
 // Coming-soon roadmap items with feature flags
 const comingSoonItems = [
-  { label: 'Marketplace Commission', phase: 'Phase 2', featureFlag: 'VITE_FEATURE_MARKETPLACE' },
   { label: 'Pro Tier', phase: 'Phase 3', featureFlag: 'VITE_FEATURE_PRO_TIER' },
   { label: 'Ad Manager', phase: 'Phase 4', featureFlag: 'VITE_FEATURE_AD_MANAGER' },
   { label: 'Trend Insights', phase: 'Phase 5', featureFlag: 'VITE_FEATURE_TREND_INSIGHTS' },
@@ -36,6 +35,13 @@ export default function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const qc = useQueryClient();
 
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['notifications', 'unread'],
+    queryFn: () => notifApi.unreadCount(),
+    select: (r) => Number(r.data.data) || 0,
+    enabled: !!token,
+    refetchInterval: 60_000,
+  });
   // Live-push new notifications over the shared /ws socket for as long as the user is logged in
   useEffect(() => {
     if (!token) return;
@@ -92,10 +98,15 @@ export default function MainLayout() {
             >
               <Icon size={18} />
               {label}
+              {to === '/notifications' && unreadCount > 0 && (
+                <span className="ml-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
           ))}
 
-          {user?.profileType === 'business' && (
+          {(user?.role === 'admin' || user?.role === 'moderator') && (
             <Link
               to="/admin/moderation"
               className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
@@ -182,6 +193,24 @@ export default function MainLayout() {
         </header>
 
         <main className="flex-1 overflow-auto">
+          {user && user.emailVerified === false && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-800 flex items-center justify-between gap-3">
+              <span>Please verify your email address. Check your inbox for the link.</span>
+              <button
+                onClick={async () => {
+                  try {
+                    await authApi.resendVerification();
+                    toast.success('Verification email sent');
+                  } catch (err: any) {
+                    toast.error(err.response?.data?.message || 'Could not send the email');
+                  }
+                }}
+                className="font-medium underline whitespace-nowrap"
+              >
+                Resend email
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

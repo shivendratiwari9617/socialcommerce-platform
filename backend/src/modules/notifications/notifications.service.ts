@@ -1,19 +1,35 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import Redis from 'ioredis';
 import { Notification, NotificationType } from '../../database/entities/notification.entity';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
-import { MessagingGateway } from '../messaging/messaging.gateway';
+
+export const NOTIFICATION_CHANNEL = 'realtime:notification';
 
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
+  private readonly publisher: Redis;
 
   constructor(
     @InjectRepository(Notification)
     private readonly notifRepo: Repository<Notification>,
-    private readonly messagingGateway: MessagingGateway,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.publisher = new Redis({
+      host: config.get('REDIS_HOST', 'redis'),
+      port: config.get<number>('REDIS_PORT', 6379),
+      password: config.get('REDIS_PASSWORD') || undefined,
+      lazyConnect: false,
+    });
+    this.publisher.on('error', (err) => this.logger.warn(`Redis publisher error: ${err.message}`));
+  }
+
+  async onModuleDestroy() {
+    await this.publisher.quit().catch(() => undefined);
+  }
 
   async create(params: {
     recipientId: string;
@@ -34,8 +50,23 @@ export class NotificationsService {
     });
     const saved = await this.notifRepo.save(notif);
 
-    // Push live over the existing /ws socket — the recipient's client joins `user:<id>` on connect
-    this.messagingGateway.server.to(`user:${params.recipientId}`).emit('new_notification', saved);
+    // The API process owns the socket server; the worker has none, so hand off via Redis pub/sub.
+    // Only whitelisted actor fields are sent — never the whole user row.
+    const payload = await this.notifRepo.findOne({
+      where: { id: saved.id },
+      relations: ['actor'],
+      select: {
+        id: true, recipientId: true, actorId: true, type: true, message: true,
+        entityType: true, entityId: true, isRead: true, createdAt: true,
+        actor: { id: true, username: true, displayName: true, avatarUrl: true },
+      },
+    }).catch((err) => {
+      this.logger.warn(`Loading notification payload failed: ${err.message}`);
+      return null;
+    });
+    this.publisher
+      .publish(NOTIFICATION_CHANNEL, JSON.stringify({ recipientId: params.recipientId, notification: payload ?? saved }))
+      .catch((err) => this.logger.warn(`Realtime publish failed: ${err.message}`));
 
     return saved;
   }

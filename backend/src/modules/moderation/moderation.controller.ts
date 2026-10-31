@@ -2,6 +2,9 @@ import { Controller, Post, Delete, Get, Param, Body, UseGuards, Req, Ip, Query, 
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../../database/entities/user.entity';
 import { ModerationService } from './moderation.service';
 import { ReportReason, ReportStatus } from '../../database/entities/moderation.entity';
 import { PaginationDto } from '../../common/pagination/pagination.dto';
@@ -43,6 +46,12 @@ export class ModerationController {
     return this.moderationService.mute(req.user.id, userId, ip);
   }
 
+  @Delete('mute/:userId')
+  @ApiOperation({ summary: 'Unmute a user' })
+  unmute(@Param('userId', ParseUUIDPipe) userId: string, @Req() req: any, @Ip() ip: string) {
+    return this.moderationService.unmute(req.user.id, userId, ip);
+  }
+
   @Post('report')
   @ApiOperation({ summary: 'Report content or user' })
   report(@Body() dto: ReportDto, @Req() req: any, @Ip() ip: string) {
@@ -50,13 +59,17 @@ export class ModerationController {
   }
 
   @Get('queue')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
   @ApiOperation({ summary: 'Get moderation queue (moderators/admins only)' })
   getQueue(@Query() pagination: PaginationDto) {
     return this.moderationService.getModerationQueue(pagination);
   }
 
   @Post('queue/:id/review')
-  @ApiOperation({ summary: 'Review a report in the moderation queue' })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  @ApiOperation({ summary: 'Review a report in the moderation queue (moderators/admins only)' })
   reviewReport(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReviewReportDto, @Req() req: any) {
     return this.moderationService.reviewReport(id, req.user.id, dto.status, dto.note ?? null);
   }

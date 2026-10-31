@@ -4,15 +4,18 @@ import {
   SubscribeMessage,
   MessageBody,
   ConnectedSocket,
+  OnGatewayInit,
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
+import Redis from 'ioredis';
 import { MessagingService } from './messaging.service';
 import { CallType } from '../../database/entities/messaging.entity';
+import { NOTIFICATION_CHANNEL } from '../notifications/notifications.service';
 
 @WebSocketGateway({
   namespace: '/ws',
@@ -24,9 +27,10 @@ import { CallType } from '../../database/entities/messaging.entity';
     credentials: true,
   },
 })
-export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class MessagingGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   @WebSocketServer() server: Server;
   private readonly logger = new Logger(MessagingGateway.name);
+  private subscriber?: Redis;
 
   // userId → Set of socketIds
   private readonly userSockets = new Map<string, Set<string>>();
@@ -36,6 +40,29 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
   ) {}
+
+  // Runs only in the API process (the worker has no socket server), so only it relays notifications
+  afterInit(server: Server) {
+    this.subscriber = new Redis({
+      host: this.config.get('REDIS_HOST', 'redis'),
+      port: this.config.get<number>('REDIS_PORT', 6379),
+      password: this.config.get('REDIS_PASSWORD') || undefined,
+    });
+    this.subscriber.on('error', (err) => this.logger.warn(`Redis subscriber error: ${err.message}`));
+    this.subscriber.subscribe(NOTIFICATION_CHANNEL).catch((err) => this.logger.warn(`Subscribe failed: ${err.message}`));
+    this.subscriber.on('message', (_channel, raw) => {
+      try {
+        const { recipientId, notification } = JSON.parse(raw);
+        server.to(`user:${recipientId}`).emit('new_notification', notification);
+      } catch (err) {
+        this.logger.warn(`Bad notification payload: ${(err as Error).message}`);
+      }
+    });
+  }
+
+  async onModuleDestroy() {
+    await this.subscriber?.quit().catch(() => undefined);
+  }
 
   async handleConnection(client: Socket) {
     try {

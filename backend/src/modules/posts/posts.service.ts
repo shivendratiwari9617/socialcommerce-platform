@@ -6,6 +6,8 @@ import { Queue } from 'bullmq';
 
 import { Post, PostMedia, Hashtag, PostHashtag, PostType, PostVisibility } from '../../database/entities/post.entity';
 import { Follow } from '../../database/entities/social.entity';
+import { Block } from '../../database/entities/moderation.entity';
+import { User } from '../../database/entities/user.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
@@ -21,6 +23,7 @@ export class PostsService {
     @InjectRepository(Hashtag) private readonly hashtagRepo: Repository<Hashtag>,
     @InjectRepository(PostHashtag) private readonly postHashtagRepo: Repository<PostHashtag>,
     @InjectRepository(Follow) private readonly followRepo: Repository<Follow>,
+    @InjectRepository(Block) private readonly blockRepo: Repository<Block>,
     @InjectQueue('posts') private readonly postsQueue: Queue,
     @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
@@ -121,9 +124,31 @@ export class PostsService {
     });
   }
 
+  private async isBlockedEitherWay(userA: string, userB: string): Promise<boolean> {
+    const count = await this.blockRepo.count({
+      where: [{ blockerId: userA, blockedId: userB }, { blockerId: userB, blockedId: userA }],
+    });
+    return count > 0;
+  }
+
+  private async isAcceptedFollower(followerId: string, followingId: string): Promise<boolean> {
+    const count = await this.followRepo.count({ where: { followerId, followingId, isAccepted: true } });
+    return count > 0;
+  }
+
+  /** Owner always; otherwise not blocked, and followers-only posts or private authors need an accepted follow. */
+  private async canView(post: Post, requesterId?: string): Promise<boolean> {
+    if (requesterId && post.userId === requesterId) return true;
+    if (requesterId && await this.isBlockedEitherWay(requesterId, post.userId)) return false;
+    const restricted = post.visibility !== PostVisibility.PUBLIC || !!post.user?.isPrivate;
+    if (!restricted) return true;
+    return !!requesterId && this.isAcceptedFollower(requesterId, post.userId);
+  }
+
   async findById(id: string, requesterId?: string): Promise<Post> {
     const post = await this.postRepo.findOne({ where: { id }, relations: ['user', 'originalPost', 'originalPost.user'] });
-    if (!post) throw new NotFoundException('Post not found');
+    // Same error for "missing" and "not allowed" so private posts can't be probed
+    if (!post || !(await this.canView(post, requesterId))) throw new NotFoundException('Post not found');
     await this.attachMedia([post]);
     return post;
   }
@@ -134,9 +159,13 @@ export class PostsService {
    * feed exactly like any other post instead of needing separate plumbing.
    */
   async repost(originalPostId: string, userId: string, caption: string | null, ipAddress: string): Promise<Post> {
-    const original = await this.postRepo.findOne({ where: { id: originalPostId } });
-    if (!original) throw new NotFoundException('Post not found');
+    const original = await this.postRepo.findOne({ where: { id: originalPostId }, relations: ['user'] });
+    if (!original || !(await this.canView(original, userId))) throw new NotFoundException('Post not found');
     if (original.originalPostId) throw new BadRequestException('Cannot repost a repost — share the original post instead');
+    // A repost is public, so it must not expose followers-only or private-account content
+    if (original.visibility !== PostVisibility.PUBLIC || original.user?.isPrivate) {
+      throw new BadRequestException('This post cannot be reposted');
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const post = manager.create(Post, {
@@ -164,10 +193,21 @@ export class PostsService {
     });
   }
 
-  async findByUser(userId: string, pagination: PaginationDto) {
+  async findByUser(userId: string, pagination: PaginationDto, requesterId?: string) {
     const { page = 1, limit = 20 } = pagination;
+    const isOwner = requesterId === userId;
+    let visibilities: PostVisibility[] = [PostVisibility.PUBLIC, PostVisibility.FOLLOWERS];
+
+    if (!isOwner) {
+      const author = await this.dataSource.getRepository(User).findOne({ where: { id: userId }, select: ['id', 'isPrivate'] });
+      const blocked = !!requesterId && await this.isBlockedEitherWay(requesterId, userId);
+      const follower = !!requesterId && await this.isAcceptedFollower(requesterId, userId);
+      if (!author || blocked || (author.isPrivate && !follower)) return paginate([], 0, page, limit);
+      if (!follower) visibilities = [PostVisibility.PUBLIC];
+    }
+
     const [items, total] = await this.postRepo.findAndCount({
-      where: { userId },
+      where: isOwner ? { userId } : { userId, visibility: In(visibilities) },
       relations: ['originalPost', 'originalPost.user'],
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
@@ -178,7 +218,7 @@ export class PostsService {
   }
 
   async softDelete(postId: string, userId: string, ipAddress: string): Promise<void> {
-    const post = await this.findById(postId);
+    const post = await this.findById(postId, userId);
     if (post.userId !== userId) throw new ForbiddenException('Cannot delete another user\'s post');
 
     await this.dataSource.transaction(async (manager) => {

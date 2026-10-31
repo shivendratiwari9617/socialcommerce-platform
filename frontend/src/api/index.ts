@@ -45,6 +45,10 @@ export const authApi = {
   login: (data: any) => api.post('/auth/login', data),
   refresh: (refreshToken: string) => api.post('/auth/refresh', { refreshToken }),
   logout: () => api.post('/auth/logout'),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token: string, password: string) => api.post('/auth/reset-password', { token, password }),
+  verifyEmail: (token: string) => api.post('/auth/verify-email', { token }),
+  resendVerification: () => api.post('/auth/resend-verification'),
   googleAuth: () => window.location.assign(`/api/auth/google`),
 };
 
@@ -167,6 +171,8 @@ export const commerceApi = {
   createBooking: (data: any) => api.post('/commerce/bookings', data),
   getMyBookings: (params?: any) => api.get('/commerce/bookings/me', { params }),
   getTransactions: (params?: any) => api.get('/commerce/transactions', { params }),
+  createTip: (data: { recipientId: string; amount: number; postId?: string }) => api.post('/commerce/tips', data),
+  confirmTip: (id: string, paymentIntentId?: string) => api.post(`/commerce/tips/${id}/confirm`, { paymentIntentId }),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────

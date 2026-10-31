@@ -6,16 +6,22 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, IsNull } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
 import { User, AccountStatus } from '../../database/entities/user.entity';
+import { AuthToken, AuthTokenType } from '../../database/entities/auth-token.entity';
 import { AuditService } from '../../common/audit/audit.service';
+import { MailService } from '../../common/mail/mail.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+
+const RESET_TTL_MS = 60 * 60 * 1000;
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -24,9 +30,12 @@ export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(AuthToken)
+    private readonly tokenRepo: Repository<AuthToken>,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress: string): Promise<{ user: User; tokens: any }> {
@@ -59,6 +68,8 @@ export class AuthService {
     });
 
     const tokens = await this.generateTokens(user);
+    await this.saveRefreshToken(user.id, tokens.refreshToken);
+    void this.sendVerificationEmail(user);
     return { user, tokens };
   }
 
@@ -131,6 +142,68 @@ export class AuthService {
   async logout(userId: string, ipAddress: string): Promise<void> {
     await this.userRepo.update(userId, { refreshTokenHash: null });
     await this.audit.log({ actorId: userId, action: 'LOGOUT', entityType: 'User', entityId: userId, ipAddress });
+  }
+
+  // ── Password reset and email verification ──────────────────────────────
+
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  // Issuing a new token invalidates any earlier unused one of the same type
+  private async issueToken(userId: string, type: AuthTokenType, ttlMs: number): Promise<string> {
+    await this.tokenRepo.update({ userId, type, usedAt: IsNull() }, { usedAt: new Date() });
+    const token = randomBytes(32).toString('hex');
+    await this.tokenRepo.save(this.tokenRepo.create({
+      userId, type, tokenHash: this.hashToken(token), expiresAt: new Date(Date.now() + ttlMs), usedAt: null, createdBy: userId,
+    }));
+    return token;
+  }
+
+  private async consumeToken(token: string, type: AuthTokenType): Promise<AuthToken> {
+    const row = await this.tokenRepo.findOne({ where: { tokenHash: this.hashToken(token), type } });
+    if (!row || row.usedAt || row.expiresAt.getTime() < Date.now()) {
+      throw new BadRequestException('This link is invalid or has expired');
+    }
+    row.usedAt = new Date();
+    await this.tokenRepo.save(row);
+    return row;
+  }
+
+  /** Always resolves the same way so the endpoint cannot be used to discover which emails are registered. */
+  async requestPasswordReset(email: string, ipAddress: string): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { email: email.toLowerCase().trim() } });
+    if (!user || user.status === AccountStatus.SUSPENDED) return;
+    const token = await this.issueToken(user.id, AuthTokenType.PASSWORD_RESET, RESET_TTL_MS);
+    await this.mail.sendPasswordReset(user.email, user.displayName || user.username, token);
+    await this.audit.log({ actorId: user.id, action: 'PASSWORD_RESET_REQUESTED', entityType: 'User', entityId: user.id, ipAddress });
+  }
+
+  async resetPassword(token: string, newPassword: string, ipAddress: string): Promise<void> {
+    const row = await this.consumeToken(token, AuthTokenType.PASSWORD_RESET);
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    // Clearing the refresh hash signs the account out of every existing session
+    await this.userRepo.update(row.userId, { passwordHash, refreshTokenHash: null });
+    await this.audit.log({ actorId: row.userId, action: 'PASSWORD_RESET', entityType: 'User', entityId: row.userId, ipAddress });
+  }
+
+  async sendVerificationEmail(user: User): Promise<void> {
+    if (user.emailVerified) return;
+    const token = await this.issueToken(user.id, AuthTokenType.EMAIL_VERIFY, VERIFY_TTL_MS);
+    await this.mail.sendEmailVerification(user.email, user.displayName || user.username, token);
+  }
+
+  async resendVerification(userId: string): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+    if (user.emailVerified) throw new BadRequestException('Email is already verified');
+    await this.sendVerificationEmail(user);
+  }
+
+  async verifyEmail(token: string, ipAddress: string): Promise<void> {
+    const row = await this.consumeToken(token, AuthTokenType.EMAIL_VERIFY);
+    await this.userRepo.update(row.userId, { emailVerified: true });
+    await this.audit.log({ actorId: row.userId, action: 'EMAIL_VERIFIED', entityType: 'User', entityId: row.userId, ipAddress });
   }
 
   async validateJwtPayload(payload: any): Promise<User> {

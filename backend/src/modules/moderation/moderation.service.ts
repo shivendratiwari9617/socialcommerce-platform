@@ -18,12 +18,18 @@ export class ModerationService {
   ) {}
 
   async block(blockerId: string, blockedId: string, ipAddress: string) {
-    const existing = await this.blockRepo.findOne({ where: { blockerId, blockedId } });
-    if (existing) throw new ConflictException('Already blocked');
+    // The (blocker, blocked) pair is unique, so an earlier unblock leaves a soft-deleted row to restore
+    const existing = await this.blockRepo.findOne({ where: { blockerId, blockedId }, withDeleted: true });
+    if (existing && !existing.deletedAt) throw new ConflictException('Already blocked');
 
     return this.dataSource.transaction(async (manager) => {
-      const block = manager.create(Block, { blockerId, blockedId, createdBy: blockerId });
-      await manager.save(Block, block);
+      let block = existing;
+      if (block) {
+        await manager.restore(Block, { id: block.id });
+      } else {
+        block = manager.create(Block, { blockerId, blockedId, createdBy: blockerId });
+        await manager.save(Block, block);
+      }
       await this.audit.log({ actorId: blockerId, action: 'BLOCK_USER', entityType: 'User', entityId: blockedId, ipAddress, manager });
       return block;
     });
@@ -39,14 +45,28 @@ export class ModerationService {
   }
 
   async mute(muterId: string, mutedId: string, ipAddress: string) {
-    const existing = await this.muteRepo.findOne({ where: { muterId, mutedId } });
-    if (existing) throw new ConflictException('Already muted');
+    const existing = await this.muteRepo.findOne({ where: { muterId, mutedId }, withDeleted: true });
+    if (existing && !existing.deletedAt) throw new ConflictException('Already muted');
 
     return this.dataSource.transaction(async (manager) => {
-      const mute = manager.create(Mute, { muterId, mutedId, createdBy: muterId });
-      await manager.save(Mute, mute);
+      let mute = existing;
+      if (mute) {
+        await manager.restore(Mute, { id: mute.id });
+      } else {
+        mute = manager.create(Mute, { muterId, mutedId, createdBy: muterId });
+        await manager.save(Mute, mute);
+      }
       await this.audit.log({ actorId: muterId, action: 'MUTE_USER', entityType: 'User', entityId: mutedId, ipAddress, manager });
       return mute;
+    });
+  }
+
+  async unmute(muterId: string, mutedId: string, ipAddress: string) {
+    const existing = await this.muteRepo.findOne({ where: { muterId, mutedId } });
+    if (!existing) throw new NotFoundException('Not muted');
+    await this.dataSource.transaction(async (manager) => {
+      await manager.softDelete(Mute, { muterId, mutedId });
+      await this.audit.log({ actorId: muterId, action: 'UNMUTE_USER', entityType: 'User', entityId: mutedId, ipAddress, manager });
     });
   }
 

@@ -39,15 +39,18 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Email or username</label>
-          <input {...register('identifier')} className="input" placeholder="you@example.com" autoComplete="username" />
+          <label htmlFor="login-identifier" className="block text-sm font-medium mb-1">Email or username</label>
+          <input id="login-identifier" {...register('identifier')} className="input" placeholder="you@example.com" autoComplete="username" />
           {errors.identifier && <p className="text-red-500 text-xs mt-1">{errors.identifier.message}</p>}
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1">Password</label>
-          <input {...register('password')} type="password" className="input" autoComplete="current-password" />
+          <label htmlFor="login-password" className="block text-sm font-medium mb-1">Password</label>
+          <input id="login-password" {...register('password')} type="password" className="input" autoComplete="current-password" />
           {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
+          <div className="text-right mt-1">
+            <Link to="/forgot-password" className="text-xs text-brand-600 hover:underline">Forgot password?</Link>
+          </div>
         </div>
 
         <button type="submit" disabled={isSubmitting} className="btn-primary w-full mt-2">

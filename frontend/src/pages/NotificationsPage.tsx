@@ -19,6 +19,22 @@ export default function NotificationsPage() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['notifications'] });
 
+  // Where tapping a notification should take the user, based on what it refers to
+  const targetFor = (n: any): string | null => {
+    if (n.entityType === 'Post' && n.entityId) return `/posts/${n.entityId}`;
+    if (n.entityType === 'Order') return '/orders';
+    if (n.entityType === 'Story') return '/stories';
+    return null;
+  };
+
+  const openNotification = async (n: any) => {
+    if (n.isRead) return;
+    try {
+      await notifApi.markRead(n.id);
+      refresh();
+    } catch { /* navigation still proceeds */ }
+  };
+
   const markAll = async () => {
     await notifApi.markAllRead();
     refresh();
@@ -91,6 +107,16 @@ export default function NotificationsPage() {
               <p className="text-xs text-gray-400 mt-0.5">
                 {n.createdAt ? formatDistanceToNow(new Date(n.createdAt), { addSuffix: true }) : ''}
               </p>
+
+              {targetFor(n) && (
+                <Link
+                  to={targetFor(n)!}
+                  onClick={() => openNotification(n)}
+                  className="text-xs text-brand-600 hover:underline mt-1 inline-block"
+                >
+                  View
+                </Link>
+              )}
 
               {n.type === 'follow' && n.actorId && (
                 <button
