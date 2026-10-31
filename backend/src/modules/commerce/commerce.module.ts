@@ -7,6 +7,7 @@ import { Order, Booking, Transaction, Product, BusinessProfile } from '../../dat
 import { User } from '../../database/entities/user.entity';
 import { AuditModule } from '../../common/audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
+import { GrowthModule } from '../growth/growth.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { AuthModule } from '../auth/auth.module';
     BullModule.registerQueue({ name: 'notifications' }),
     AuditModule,
     AuthModule,
+    GrowthModule,
   ],
   controllers: [CommerceController],
   providers: [CommerceService],

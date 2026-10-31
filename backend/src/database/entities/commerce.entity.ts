@@ -69,6 +69,10 @@ export class BusinessProfile extends BaseEntity {
   @Column({ type: 'boolean', name: 'is_subscription_active', default: false })
   isSubscriptionActive: boolean;
 
+  // Percent of each affiliate-driven sale paid to the creator; 0 means no affiliate programme
+  @Column({ type: 'float', name: 'affiliate_rate', default: 0 })
+  affiliateRate: number;
+
   // Stats
   @Column({ type: 'integer', name: 'products_count', default: 0 })
   productsCount: number;
@@ -137,6 +141,13 @@ export class Product extends BaseEntity {
 
   @Column({ type: 'integer', name: 'orders_count', default: 0 })
   ordersCount: number;
+
+  // Flash deal: while now is before dealEndsAt the buyer pays dealPrice instead of price
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'deal_price', nullable: true })
+  dealPrice: number | null;
+
+  @Column({ type: 'timestamptz', name: 'deal_ends_at', nullable: true })
+  dealEndsAt: Date | null;
 
   // Full-text search vector (updated by trigger)
   @Column({ type: 'tsvector', name: 'search_vector', nullable: true, select: false })
@@ -258,11 +269,22 @@ export class Order extends BaseEntity {
   @Column({ type: 'varchar', length: 255, name: 'stripe_charge_id', nullable: true })
   stripeChargeId: string | null;
 
+  // Loyalty points redeemed on this order; the discount is paid for by the platform, not the seller
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'discount_amount', default: 0 })
+  discountAmount: number;
+
+  @Column({ type: 'integer', name: 'loyalty_points_used', default: 0 })
+  loyaltyPointsUsed: number;
+
+  // Paid to affiliates out of the seller's share
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'affiliate_commission', default: 0 })
+  affiliateCommission: number;
+
   @Column({ type: 'jsonb', name: 'shipping_address', nullable: true })
   shippingAddress: Record<string, string> | null;
 
   @Column({ type: 'jsonb', name: 'items' }) // snapshot of ordered items at time of purchase
-  items: Array<{ productId: string; name: string; price: number; quantity: number }>;
+  items: Array<{ productId: string; name: string; price: number; quantity: number; listPrice?: number; affiliateCode?: string }>;
 }
 
 export enum TransactionType {

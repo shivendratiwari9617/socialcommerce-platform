@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Loader2, Plus, X, Package, ClipboardList, CalendarClock, ExternalLink } from 'lucide-react';
+import { Loader2, Plus, X, Package, ClipboardList, CalendarClock, ExternalLink, Tag } from 'lucide-react';
 import { format } from 'date-fns';
 import { businessApi, commerceApi } from '../../api';
+import SellerGrowthPanel from './SellerGrowthPanel';
 
 const ORDER_ACTIONS: Record<string, { label: string; status: string; danger?: boolean }[]> = {
   paid: [{ label: 'Start processing', status: 'processing' }, { label: 'Cancel and refund', status: 'cancelled', danger: true }],
@@ -137,7 +138,7 @@ function ProductModal({ bizId, product, onClose, onSaved }: Readonly<{ bizId: st
 
 export default function SellerDashboardPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'products' | 'orders' | 'bookings'>('products');
+  const [tab, setTab] = useState<'products' | 'orders' | 'bookings' | 'growth'>('products');
   const [modal, setModal] = useState<{ product: any | null } | null>(null);
 
   const { data: biz, isLoading: bizLoading, isError } = useQuery({
@@ -193,6 +194,7 @@ export default function SellerDashboardPage() {
     { key: 'products', label: 'Products', icon: Package },
     { key: 'orders', label: 'Orders', icon: ClipboardList },
     { key: 'bookings', label: 'Bookings', icon: CalendarClock },
+    { key: 'growth', label: 'Deals & affiliates', icon: Tag },
   ] as const;
 
   return (
@@ -219,6 +221,8 @@ export default function SellerDashboardPage() {
           </button>
         ))}
       </div>
+
+      {tab === 'growth' && <SellerGrowthPanel bizId={biz.id} />}
 
       {tab === 'products' && (
         <div className="space-y-3">

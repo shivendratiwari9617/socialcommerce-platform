@@ -32,6 +32,9 @@ import AdReportPage from './pages/ads/AdReportPage';
 import AdReviewPage from './pages/ads/AdReviewPage';
 import MarketInsightsPage from './pages/market/MarketInsightsPage';
 import PrivacyPage from './pages/PrivacyPage';
+import DealsPage from './pages/commerce/DealsPage';
+import RewardsPage from './pages/commerce/RewardsPage';
+import AffiliatePage from './pages/commerce/AffiliatePage';
 import CheckoutPage from './pages/commerce/CheckoutPage';
 import OrdersPage from './pages/commerce/OrdersPage';
 import AnalyticsDashboardPage from './pages/analytics/AnalyticsDashboardPage';
@@ -79,6 +82,9 @@ export default function App() {
         <Route path="/ads/:id" element={<AdReportPage />} />
         <Route path="/admin/ads" element={<AdReviewPage />} />
         <Route path="/market" element={<MarketInsightsPage />} />
+        <Route path="/deals" element={<DealsPage />} />
+        <Route path="/rewards" element={<RewardsPage />} />
+        <Route path="/affiliate" element={<AffiliatePage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/storefront/:bizId" element={<StorefrontPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

@@ -19,6 +19,7 @@ import { Subscription } from './subscription.entity';
 import { ScheduledPost } from './scheduled-post.entity';
 import { AdWallet, AdCampaign, AdImpression, AdHide } from './ads.entity';
 import { InsightApiKey, InsightSubscription } from './insights.entity';
+import { LoyaltyAccount, LoyaltyEvent, AffiliateLink, AffiliateCommission } from './growth.entity';
 
 export const entities = [
   AuditLog,
@@ -31,6 +32,10 @@ export const entities = [
   AdHide,
   InsightApiKey,
   InsightSubscription,
+  LoyaltyAccount,
+  LoyaltyEvent,
+  AffiliateLink,
+  AffiliateCommission,
   User,
   Post,
   PostMedia,

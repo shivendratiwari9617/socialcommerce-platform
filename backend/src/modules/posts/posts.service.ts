@@ -8,7 +8,9 @@ import { Post, PostMedia, Hashtag, PostHashtag, PostType, PostVisibility } from 
 import { Follow } from '../../database/entities/social.entity';
 import { Block } from '../../database/entities/moderation.entity';
 import { User } from '../../database/entities/user.entity';
+import { Product, BusinessProfile, ProductStatus, ProductType } from '../../database/entities/commerce.entity';
 import { isProUser } from '../auth/guards/pro.guard';
+import { AffiliateService } from '../growth/affiliate.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
@@ -25,11 +27,14 @@ export class PostsService {
     @InjectRepository(PostHashtag) private readonly postHashtagRepo: Repository<PostHashtag>,
     @InjectRepository(Follow) private readonly followRepo: Repository<Follow>,
     @InjectRepository(Block) private readonly blockRepo: Repository<Block>,
+    @InjectRepository(Product) private readonly productRepo: Repository<Product>,
+    @InjectRepository(BusinessProfile) private readonly bizRepo: Repository<BusinessProfile>,
     @InjectQueue('posts') private readonly postsQueue: Queue,
     @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly dataSource: DataSource,
+    private readonly affiliate: AffiliateService,
   ) {}
 
   // Only lets a post tag accounts the author actually follows, de-duplicated and capped
@@ -45,6 +50,62 @@ export class PostsService {
     return uniqueIds.filter((id) => followingSet.has(id));
   }
 
+  /**
+   * Products a post may show a Buy button for: the author's own, or orderable products from a business that pays
+   * affiliates (the author then gets a tracked link, so sales from the post earn them a commission).
+   */
+  private async resolveProductIds(authorId: string, candidateIds?: string[]): Promise<string[]> {
+    if (!candidateIds?.length) return [];
+    const unique = [...new Set(candidateIds)];
+    if (unique.length > 5) throw new BadRequestException('You can tag at most 5 products in a post');
+    if (unique.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+      throw new BadRequestException('Invalid product');
+    }
+    const products = await this.productRepo.find({ where: { id: In(unique), status: ProductStatus.ACTIVE } });
+    const businesses = products.length
+      ? await this.bizRepo.find({ where: { id: In([...new Set(products.map((p) => p.businessId))]) } })
+      : [];
+    const bizById = new Map(businesses.map((b) => [b.id, b]));
+    const allowed = products.filter((p) => {
+      const biz = bizById.get(p.businessId);
+      if (!biz) return false;
+      if (biz.userId === authorId) return true;
+      return Number(biz.affiliateRate) > 0 && p.type !== ProductType.SERVICE;
+    });
+    if (allowed.length !== unique.length) {
+      throw new BadRequestException('You can only tag your own products, or products from sellers who run an affiliate programme');
+    }
+    for (const p of allowed) {
+      if (bizById.get(p.businessId)!.userId !== authorId) await this.affiliate.ensureLink(authorId, p);
+    }
+    return unique;
+  }
+
+  /** Products tagged in a post, with the author's affiliate code where the product belongs to someone else. */
+  async getTaggedProducts(postId: string, requesterId: string) {
+    const post = await this.postRepo.findOne({ where: { id: postId }, relations: ['user'] });
+    if (!post || !(await this.canView(post, requesterId))) throw new NotFoundException('Post not found');
+    const ids = post.productIds ?? [];
+    if (!ids.length) return [];
+    const rows = await this.dataSource.query(
+      `SELECT p.id, p.name, p.price, p.deal_price AS "dealPrice", p.deal_ends_at AS "dealEndsAt", p.images, p.type, p.status,
+              p.stock_quantity AS "stockQuantity", p.business_id AS "businessId", b.business_name AS "businessName",
+              b.user_id AS "ownerId", b.affiliate_rate AS "ratePercent", l.code AS "affiliateCode"
+         FROM products p
+         JOIN business_profiles b ON b.id = p.business_id AND b.deleted_at IS NULL
+         LEFT JOIN affiliate_links l ON l.product_id = p.id AND l.affiliate_id = $2 AND l.deleted_at IS NULL
+        WHERE p.id = ANY($1::uuid[]) AND p.deleted_at IS NULL AND p.status IN ('active', 'out_of_stock')`,
+      [ids, post.userId],
+    );
+    const byId = new Map<string, any>(rows.map((r: any) => [r.id, r]));
+    return ids.filter((id) => byId.has(id)).map((id) => {
+      const { ownerId, ratePercent, affiliateCode, ...rest } = byId.get(id);
+      // A code only counts while the seller still pays affiliates and the post author is not the seller
+      const code = ownerId !== post.userId && Number(ratePercent) > 0 ? affiliateCode : null;
+      return { ...rest, ownerId, affiliateCode: code ?? null };
+    });
+  }
+
   async create(
     dto: CreatePostDto,
     userId: string,
@@ -52,6 +113,7 @@ export class PostsService {
     ipAddress: string,
   ): Promise<Post> {
     const taggedUserIds = await this.resolveTaggedUserIds(userId, dto.taggedUserIds);
+    const productIds = await this.resolveProductIds(userId, dto.productIds);
 
     return this.dataSource.transaction(async (manager) => {
       const post = manager.create(Post, {
@@ -61,6 +123,7 @@ export class PostsService {
         visibility: dto.visibility ?? PostVisibility.PUBLIC,
         location: dto.location ?? null,
         taggedUserIds,
+        productIds,
         createdBy: userId,
       });
       await manager.save(Post, post);

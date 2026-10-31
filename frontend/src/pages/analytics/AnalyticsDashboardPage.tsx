@@ -63,9 +63,12 @@ export default function AnalyticsDashboardPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Metric label="Platform Fees" value={`$${(dashboard?.orders?.platformFees ?? 0).toFixed(2)}`} icon={Percent} color="bg-orange-500" />
+        <Metric label="Affiliate Commissions" value={`$${(dashboard?.orders?.affiliateCommissions ?? 0).toFixed(2)}`} icon={Percent} color="bg-amber-500" />
         <Metric label="Net Revenue" value={`$${(dashboard?.orders?.netRevenue ?? 0).toFixed(2)}`} icon={TrendingUp} color="bg-emerald-500" />
-        <Metric label="Tips Received" value={dashboard?.tips?.count ?? 0} icon={Heart} color="bg-pink-500" />
         <Metric label="Tips (net)" value={`$${(dashboard?.tips?.net ?? 0).toFixed(2)}`} icon={Heart} color="bg-pink-400" />
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Metric label="Tips Received" value={dashboard?.tips?.count ?? 0} icon={Heart} color="bg-pink-500" />
       </div>
 
       {/* Daily revenue chart (simplified) */}

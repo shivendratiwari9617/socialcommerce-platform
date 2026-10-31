@@ -24,7 +24,7 @@
 | 3 | Power-user tier | Freemium subscriptions | ✅ **Passed local gate (2026-11-01):** 66/66 API checks plus browser checks, Phases 1 and 2 re-run green. Core Pro tier done (subscription, badge, insights, pins, themes, links, drafts, scheduling). Not done: card billing (needs Stripe Billing), creator subscriptions, higher-quality uploads, ad-free (no ads exist yet), bulk tools |
 | 4 | Scale-dependent monetisation | Advertising | ✅ **Passed local gate (2026-11-01):** 90/90 API checks plus a browser run (create, review, serve, click, bill, report), Phases 1 to 3 re-run green. Done: wallet, campaigns, review, serving, targeting, CPC and CPM billing, budgets, hiding, reports, boost, Pro ad-free. Not done: card top-ups and invoices (need Stripe), conversions, interest targeting, stories and search placements |
 | 5 | Data and insights | B2B reports | ✅ **Passed local gate (2026-11-01):** 102/102 API checks plus a browser run (opt-in, reports, API key, emailed report, access rules), Phases 1 to 4 re-run green. Done: opt-in consent and privacy page, anonymised sales and hashtag reports with a minimum group size, CSV export, API keys, emailed reports. Not done: data warehouse (queries run on the live database), government partnerships, legal review of the policy text |
-| 6 | Advanced differentiators | Mixed | ⬜ Proposed |
+| 6 | Advanced differentiators | Mixed | ✅ **Subset passed local gate (2026-11-01):** shoppable posts, flash deals, loyalty points and badges, affiliate programme. 101/101 API checks plus a browser run, Phases 1 to 5 re-run green. Not built: live streams, AI features, local map, events and tickets, communities, collaborations, group buying, wallet |
 | 7 | Global scale, premium experience, reliability | n/a (enables every phase) | ⬜ Not started. Code-level foundations during Stage A, cloud items from Stage B |
 | X | Cross-cutting (security, quality, frontend basics) | n/a | 🟡 Foundations done, hardening needed |
 
@@ -190,6 +190,8 @@ These block meaningful testing, so fix them first.
 | 23 | 3 | Phase 3 scheduler test raced the minute scheduler | Low | ✅ Fixed in the test |
 | 24 | 4 | A campaign with a nearly empty wallet could be resumed and would stop again at once | Low | ✅ Fixed (needs enough for one billable event) |
 | 25 | 5 | Consent switch accepted any text such as "maybe" as true because of implicit type conversion | Medium | ✅ Fixed (reads the raw value; caught by the Phase 5 suite) |
+| 26 | 6 | The create-post dialog could grow taller than the screen once the product list was open, hiding the Post button | Low | ✅ Fixed (dialog scrolls) |
+| 27 | 6 | Seller revenue ignored points discounts and affiliate commissions, so net revenue plus fees no longer matched gross revenue | Medium | ✅ Fixed (revenue is the item total; the dashboard shows affiliate commissions separately) |
 
 ### A.9 Features that blocked local testing
 
@@ -500,13 +502,13 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 
 ## Phase 6: Advanced differentiators (proposed)
 
-These go beyond the original five phases. They are the "new advanced features" intended to set the product apart. Priorities to be decided.
+These go beyond the original five phases. They are the "new advanced features" intended to set the product apart. Built so far: shoppable posts, flash deals, loyalty points and badges, and the affiliate programme. The rest is unscheduled.
 
 | Feature | Idea | Status |
 |---------|------|--------|
-| Shoppable posts | Tag products on a photo or video, tap to buy without leaving the post | ⬜ |
+| Shoppable posts | Tag products on a photo or video, tap to buy without leaving the post | ✅ Tag up to 5 products (your own, or products from sellers with an affiliate programme). Viewers see price, deal and an Add to cart button under the post. Tags are not placed on a spot in the image. Followers-only posts show products only to followers |
 | Live shopping streams | Live video with product pinning, live chat and tips | ⬜ |
-| AI caption, hashtag and product-description assistant | Draft and improve content | ⬜ |
+| AI caption, hashtag and product-description assistant | Draft and improve content | ⬜ Needs an AI provider and keys |
 | AI-powered personalised feed ranking | Replace the score formula with a learned model | ⬜ |
 | Smart search | Semantic search, typo tolerance, visual search by image | ⬜ |
 | AI moderation and spam detection | Automated first-pass review | ⬜ |
@@ -515,9 +517,9 @@ These go beyond the original five phases. They are the "new advanced features" i
 | Events and ticketing | Create events, RSVP, sell tickets | ⬜ |
 | Communities / groups | Niche-dense spaces for sellers and fans | ⬜ |
 | Collaborations | Co-authored posts, creator-brand deals marketplace | ⬜ |
-| Affiliate / referral programme | Creators earn commission on sales they drive | ⬜ |
-| Loyalty points and badges | Rewards for buyers and active members | ⬜ |
-| Group buying and flash deals | Time-limited offers | ⬜ |
+| Affiliate / referral programme | Creators earn commission on sales they drive | ✅ Seller sets 0 to 30% (taken from the seller's share). Creators get tracked links and can tag products in posts. Commission is pending, becomes earned on delivery, and is voided if the order is cancelled. A pending payout is recorded; real payouts need Stripe Connect. Buyer and seller cannot earn on their own orders. No member-to-member referral (invite a friend) yet |
+| Loyalty points and badges | Rewards for buyers and active members | ✅ 1 point per $1 on delivered orders, 100 points = $1, up to half an order, Bronze/Silver/Gold/Platinum tiers, 4 badges, history. Discounts are paid by the platform. Points reserved on an order come back if it is cancelled; an abandoned unpaid order holds them until it is cancelled |
+| Group buying and flash deals | Time-limited offers | 🟡 Flash deals done (price and end time, ends by itself, applies to orders and bookings, Deals page). Group buying (price drops as more people join) not built |
 | Digital wallet and in-app balance | Receive tips and earnings, spend inside the app | ⬜ |
 | Multi-language and localisation | Including right-to-left layouts | ⬜ |
 | Accessibility suite | Alt-text prompts, captions, screen-reader audit | ⬜ |

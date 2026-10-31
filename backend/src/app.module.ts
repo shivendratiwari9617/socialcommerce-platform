@@ -26,6 +26,7 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
 import { ScheduledPostsModule } from './modules/scheduled-posts/scheduled-posts.module';
 import { AdsModule } from './modules/ads/ads.module';
 import { MarketInsightsModule } from './modules/market-insights/market-insights.module';
+import { GrowthModule } from './modules/growth/growth.module';
 import { entities } from './database/entities';
 
 @Module({
@@ -106,6 +107,7 @@ import { entities } from './database/entities';
     ScheduledPostsModule,
     AdsModule,
     MarketInsightsModule,
+    GrowthModule,
   ],
 })
 export class AppModule {}

@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 import ShareModal from './ShareModal';
 import RepostModal from './RepostModal';
+import PostProducts from './PostProducts';
 
 interface PostCardProps {
   post: any;
@@ -127,6 +128,9 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
 
       {/* Media */}
       <PostMediaGallery media={post.media} type={post.type} />
+
+      {/* Products tagged for sale in this post */}
+      {(post.productIds?.length ?? 0) > 0 && <PostProducts postId={post.id} />}
 
       {/* Embedded original post preview, for reposts */}
       {originalPost && (

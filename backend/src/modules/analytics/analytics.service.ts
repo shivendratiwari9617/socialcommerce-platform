@@ -38,17 +38,19 @@ export class AnalyticsService {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const [orders, revenue, views, postStats, tips] = await Promise.all([
-      // Order count + revenue
+      // Order count + revenue. Revenue is the item total: platform fees, affiliate commissions and net revenue add up to it
+      // (a loyalty discount lowers what the buyer pays but is funded by the platform, so it is not deducted here).
       this.dataSource.query(`
-        SELECT COUNT(*) as order_count, SUM(total_amount) as revenue,
-               SUM(platform_fee) as platform_fees, SUM(seller_amount) as net_revenue
+        SELECT COUNT(*) as order_count, SUM(subtotal) as revenue,
+               SUM(platform_fee) as platform_fees, SUM(seller_amount) as net_revenue,
+               SUM(affiliate_commission) as affiliate_commissions
         FROM orders
         WHERE business_id = $1 AND status IN ('paid','delivered') AND created_at >= $2 AND deleted_at IS NULL
       `, [businessId, since]),
 
       // Daily revenue breakdown
       this.dataSource.query(`
-        SELECT DATE(created_at) as date, SUM(total_amount) as daily_revenue, COUNT(*) as daily_orders
+        SELECT DATE(created_at) as date, SUM(subtotal) as daily_revenue, COUNT(*) as daily_orders
         FROM orders
         WHERE business_id = $1 AND status IN ('paid','delivered') AND created_at >= $2 AND deleted_at IS NULL
         GROUP BY DATE(created_at) ORDER BY date ASC
@@ -87,6 +89,7 @@ export class AnalyticsService {
         revenue: parseFloat(orders[0]?.revenue || '0'),
         platformFees: parseFloat(orders[0]?.platform_fees || '0'),
         netRevenue: parseFloat(orders[0]?.net_revenue || '0'),
+        affiliateCommissions: parseFloat(orders[0]?.affiliate_commissions || '0'),
         daily: revenue,
       },
       tips: {

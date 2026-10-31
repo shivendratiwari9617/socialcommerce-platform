@@ -17,6 +17,9 @@ import { User } from '../../database/entities/user.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
 import { CreateOrderDto, CreateBookingDto } from './dto/commerce.dto';
+import { LoyaltyService } from '../growth/loyalty.service';
+import { AffiliateService } from '../growth/affiliate.service';
+import { effectivePrice } from '../growth/pricing';
 
 const DEFAULT_COMMISSION_RATE = 0.05;
 const roundMoney = (n: number) => Math.round(n * 100) / 100;
@@ -54,6 +57,8 @@ export class CommerceService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
     private readonly dataSource: DataSource,
+    private readonly loyalty: LoyaltyService,
+    private readonly affiliate: AffiliateService,
   ) {
     this.stripe = new Stripe(config.get('STRIPE_SECRET_KEY', 'sk_test_placeholder'), { apiVersion: '2023-10-16' });
     this.paymentsMode = config.get('PAYMENTS_MODE', 'mock') === 'stripe' ? 'stripe' : 'mock';
@@ -104,10 +109,15 @@ export class CommerceService {
 
     // Prices, names and availability always come from the catalogue, never from the request
     const wanted = new Map<string, number>();
-    for (const item of dto.items) wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + item.quantity);
+    const codes = new Map<string, string>();
+    for (const item of dto.items) {
+      wanted.set(item.productId, (wanted.get(item.productId) ?? 0) + item.quantity);
+      if (item.affiliateCode && !codes.has(item.productId)) codes.set(item.productId, item.affiliateCode);
+    }
     const products = await this.productRepo.find({ where: { id: In([...wanted.keys()]) } });
     if (products.length !== wanted.size) throw new BadRequestException('One or more products are no longer available');
 
+    const now = new Date();
     const items = products.map((p) => {
       const quantity = wanted.get(p.id)!;
       if (p.businessId !== business.id) throw new BadRequestException('All items must come from the same business');
@@ -115,27 +125,39 @@ export class CommerceService {
       if (p.type === ProductType.SERVICE) throw new BadRequestException(`"${p.name}" is a service, please book it instead`);
       if (quantity > 99) throw new BadRequestException('Quantity too large');
       if (p.stockQuantity !== null && p.stockQuantity < quantity) throw new ConflictException(`Only ${p.stockQuantity} of "${p.name}" left`);
-      return { productId: p.id, name: p.name, price: Number(p.price), quantity };
+      return {
+        productId: p.id, name: p.name, price: effectivePrice(p, now), listPrice: Number(p.price), quantity,
+        ...(codes.has(p.id) ? { affiliateCode: codes.get(p.id) } : {}),
+      };
     });
 
     const subtotal = roundMoney(items.reduce((sum, i) => sum + i.price * i.quantity, 0));
-    const { platformFee, sellerAmount } = this.splitCommission(subtotal);
+    const redemption = this.loyalty.quote(dto.redeemPoints ?? 0, subtotal);
+    const totalAmount = roundMoney(subtotal - redemption.discount);
+    // The commission and the seller's share follow the item total; points discounts are funded by the platform
+    const { platformFee } = this.splitCommission(subtotal);
+    const commissions = await this.affiliate.price(customerId, business, items);
+    const affiliateCommission = roundMoney(commissions.reduce((sum, c) => sum + c.amount, 0));
+    const sellerAmount = roundMoney(subtotal - platformFee - affiliateCommission);
 
     const order = await this.dataSource.transaction(async (manager) => {
       const created = manager.create(Order, {
         customerId, businessId: business.id, status: OrderStatus.PAYMENT_PENDING,
-        subtotal, totalAmount: subtotal, platformFee, sellerAmount, currency: 'USD',
+        subtotal, totalAmount, platformFee, sellerAmount, currency: 'USD',
+        discountAmount: redemption.discount, loyaltyPointsUsed: redemption.points, affiliateCommission,
         items, shippingAddress: (dto.shippingAddress as any) ?? null, createdBy: customerId,
       });
       await manager.save(Order, created);
+      await this.loyalty.reserve(manager, customerId, redemption.points, created.id);
+      await this.affiliate.record(manager, created.id, business.id, commissions);
       await this.audit.log({
         actorId: customerId, action: 'CREATE_ORDER', entityType: 'Order', entityId: created.id,
-        afterState: { businessId: business.id, totalAmount: subtotal }, ipAddress, manager,
+        afterState: { businessId: business.id, totalAmount, pointsUsed: redemption.points }, ipAddress, manager,
       });
       return created;
     });
 
-    const pi = await this.createPaymentIntent(subtotal, { orderId: order.id, customerId });
+    const pi = await this.createPaymentIntent(totalAmount, { orderId: order.id, customerId });
     if (pi.id) await this.orderRepo.update({ id: order.id }, { paymentIntentId: pi.id });
     return { order: { ...order, paymentIntentId: pi.id }, clientSecret: pi.clientSecret, paymentsMode: this.paymentsMode };
   }
@@ -286,6 +308,16 @@ export class CommerceService {
         // The seller no longer receives this order's payout
         await manager.update(Transaction, { orderId, type: TransactionType.PAYOUT, status: 'pending' }, { status: 'cancelled' });
       }
+      // A cancelled or refunded order gives back spent points and voids affiliate commissions
+      if (finalStatus === OrderStatus.REFUNDED || finalStatus === OrderStatus.CANCELLED) {
+        await this.loyalty.restore(manager, orderId);
+        await this.affiliate.cancelForOrder(manager, orderId);
+      }
+      // Delivery completes the sale: points are earned and affiliate commissions become payable
+      if (finalStatus === OrderStatus.DELIVERED) {
+        await this.loyalty.earn(manager, order);
+        await this.affiliate.settleForOrder(manager, orderId);
+      }
       await this.audit.log({
         actorId: userId, action: 'UPDATE_ORDER_STATUS', entityType: 'Order', entityId: orderId,
         beforeState: { status: order.status }, afterState: { status: finalStatus }, ipAddress, manager,
@@ -317,12 +349,12 @@ export class CommerceService {
     if (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 5 * 60 * 1000) {
       throw new BadRequestException('Choose a time in the future');
     }
-    const { platformFee, sellerAmount } = this.splitCommission(Number(product.price));
+    const { platformFee, sellerAmount } = this.splitCommission(effectivePrice(product));
 
     const booking = await this.dataSource.transaction(async (manager) => {
       const created = manager.create(Booking, {
         customerId, businessId: product.businessId, productId: product.id, scheduledAt,
-        notes: dto.notes ?? null, amount: product.price, platformFee, sellerAmount,
+        notes: dto.notes ?? null, amount: effectivePrice(product), platformFee, sellerAmount,
         currency: product.currency, status: BookingStatus.PENDING, createdBy: customerId,
       });
       await manager.save(Booking, created);

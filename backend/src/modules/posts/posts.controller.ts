@@ -53,6 +53,12 @@ export class PostsController {
     return this.postsService.getMedia(id);
   }
 
+  @Get(':id/products')
+  @ApiOperation({ summary: 'Products tagged in a post (shoppable posts)' })
+  getProducts(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.postsService.getTaggedProducts(id, req.user.id);
+  }
+
   @Post(':id/repost')
   @ApiOperation({ summary: 'Repost a post, optionally adding your own thoughts \u2014 repost is global/public' })
   repost(

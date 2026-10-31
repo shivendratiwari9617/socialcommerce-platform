@@ -8,6 +8,7 @@ export interface CartItem {
   image: string | null;
   quantity: number;
   maxQuantity: number | null; // stock at the time it was added; the server re-checks at checkout
+  affiliateCode?: string; // link the shopper arrived through; the server decides whether it counts
 }
 
 interface CartState {
@@ -39,7 +40,7 @@ export const useCartStore = create<CartState>()(
           businessId: business.id,
           businessName: business.name,
           items: existing
-            ? items.map((i) => (i.productId === item.productId ? { ...i, quantity: cap(i.quantity + 1, item.maxQuantity) } : i))
+            ? items.map((i) => (i.productId === item.productId ? { ...i, affiliateCode: i.affiliateCode ?? item.affiliateCode, quantity: cap(i.quantity + 1, item.maxQuantity) } : i))
             : [...items, { ...item, quantity: 1 }],
         });
         return true;

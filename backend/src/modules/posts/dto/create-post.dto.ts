@@ -32,6 +32,20 @@ export class CreatePostDto {
   productId?: string;
 
   // Sent as a JSON-stringified array in multipart form data
+  @ApiPropertyOptional({ type: [String], description: 'Product IDs to show with a Buy button (up to 5)' })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') {
+      try { return JSON.parse(value); } catch { return []; }
+    }
+    return [];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  productIds?: string[];
+
+  // Sent as a JSON-stringified array in multipart form data
   @ApiPropertyOptional({ type: [String], description: 'User IDs to tag — must be accounts the author follows' })
   @IsOptional()
   @Transform(({ value }) => {

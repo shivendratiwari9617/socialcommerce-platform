@@ -5,6 +5,7 @@ import { postsApi } from '../../api';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import TagPeopleInput from './TagPeopleInput';
+import TagProductsInput from './TagProductsInput';
 
 export default function CreatePostButton() {
   const [open, setOpen] = useState(false);
@@ -12,6 +13,7 @@ export default function CreatePostButton() {
   const [type, setType] = useState('text');
   const [file, setFile] = useState<File | null>(null);
   const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
+  const [productIds, setProductIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -25,17 +27,19 @@ export default function CreatePostButton() {
       fd.append('caption', caption);
       if (file) fd.append('media', file);
       if (taggedUserIds.length > 0) fd.append('taggedUserIds', JSON.stringify(taggedUserIds));
+      if (productIds.length > 0) fd.append('productIds', JSON.stringify(productIds));
       await postsApi.create(fd);
       toast.success('Post created!');
       setOpen(false);
       setCaption('');
       setFile(null);
       setTaggedUserIds([]);
+      setProductIds([]);
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['posts'] });
       qc.invalidateQueries({ queryKey: ['user'] }); // refreshes the posts-count stat on profile pages
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to create post');
+      toast.error(Array.isArray(err.response?.data?.message) ? err.response.data.message[0] : err.response?.data?.message || 'Failed to create post');
     } finally {
       setSubmitting(false);
     }
@@ -53,7 +57,7 @@ export default function CreatePostButton() {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Create post</h2>
               <button onClick={() => setOpen(false)}><X size={20} /></button>
@@ -92,6 +96,7 @@ export default function CreatePostButton() {
             )}
 
             <TagPeopleInput selected={taggedUserIds} onChange={setTaggedUserIds} />
+            <TagProductsInput selected={productIds} onChange={setProductIds} />
 
             <Link to="/scheduled" onClick={() => setOpen(false)} className="block text-center text-xs text-brand-600 hover:underline">
               Schedule for later or save as a draft

@@ -46,6 +46,8 @@ export class UpdateProductDto {
 export class OrderItemDto {
   @IsUUID() productId: string;
   @IsInt() @Min(1) @Max(99) quantity: number;
+  // Tracking code from an affiliate link; ignored if it does not match this product
+  @IsOptional() @IsString() @MaxLength(16) affiliateCode?: string;
 }
 
 export class ShippingAddressDto {
@@ -65,6 +67,8 @@ export class CreateOrderDto {
   items: OrderItemDto[];
   @IsOptional() @IsObject() @ValidateNested() @Type(() => ShippingAddressDto)
   shippingAddress?: ShippingAddressDto;
+  // Loyalty points to spend; 100 points are worth $1, up to half the order
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) redeemPoints?: number;
 }
 
 export class ConfirmPaymentDto {

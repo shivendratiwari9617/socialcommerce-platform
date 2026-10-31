@@ -136,7 +136,7 @@ Section 'Commission and analytics'
 $dash = (Api Get "/analytics/business/$bizId/dashboard" $tok.carol).Json.data
 Check 'dashboard counts the delivered order' ($dash.orders.total -ge 1)
 Check 'dashboard shows platform fees from delivered orders' ([double]$dash.orders.platformFees -ge 2.0)
-Check 'net revenue plus fees equals gross revenue' ((Money ([double]$dash.orders.netRevenue + [double]$dash.orders.platformFees)) -eq (Money $dash.orders.revenue))
+Check 'net revenue plus fees and affiliate commissions equals gross revenue' ((Money ([double]$dash.orders.netRevenue + [double]$dash.orders.platformFees + [double]$dash.orders.affiliateCommissions)) -eq (Money $dash.orders.revenue))
 Check "another user cannot read the business dashboard" ((Api Get "/analytics/business/$bizId/dashboard" $tok.dave).Status -in 403, 404)
 
 Section 'Bookings'

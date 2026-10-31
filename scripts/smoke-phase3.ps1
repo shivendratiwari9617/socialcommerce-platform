@@ -48,7 +48,7 @@ function InFuture($minutes) { (Get-Date).AddMinutes($minutes).ToUniversalTime().
 
 # Reset Pro state of the test accounts so each run starts as a free user
 $testUsers = "(SELECT id FROM users WHERE username LIKE 'test\_%')"
-Sql "UPDATE users SET pro_until = NULL, profile_theme = 'default', profile_links = '[]'::jsonb WHERE username LIKE 'test\_%'; DELETE FROM subscriptions WHERE user_id IN $testUsers; DELETE FROM scheduled_posts WHERE user_id IN $testUsers; UPDATE posts SET pinned_at = NULL WHERE user_id IN $testUsers;" | Out-Null
+Sql "UPDATE users SET pro_until = NULL, profile_theme = 'default', profile_links = '[]'::jsonb WHERE username LIKE 'test\_%'; DELETE FROM subscriptions WHERE user_id IN $testUsers; DELETE FROM scheduled_posts WHERE user_id IN $testUsers; UPDATE posts SET pinned_at = NULL WHERE user_id IN $testUsers; UPDATE posts SET deleted_at = now() WHERE user_id IN $testUsers AND deleted_at IS NULL AND (likes_count + comments_count + shares_count + saves_count) > 0;" | Out-Null
 
 Section 'Setup'
 $tok = @{}; $id = @{}

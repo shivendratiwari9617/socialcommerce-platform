@@ -76,6 +76,10 @@ export class Post extends BaseEntity {
   @Column({ type: 'uuid', name: 'product_id', nullable: true })
   productId: string | null;
 
+  // Products tagged in this post so viewers can buy from it (shoppable posts, at most 5)
+  @Column({ type: 'jsonb', name: 'product_ids', default: () => "'[]'" })
+  productIds: string[];
+
   // Set when this post is a repost/quote of another post — repost itself is a
   // normal, globally-visible post so it flows through the feed like any other.
   @Column({ type: 'uuid', name: 'original_post_id', nullable: true })

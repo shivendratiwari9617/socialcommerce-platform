@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone, TrendingUp,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone, TrendingUp, Tag, Gift, Link2,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { useCartStore, cartCount } from '../../store/cart.store';
@@ -20,6 +20,9 @@ const navItems = [
   { to: '/orders', icon: ShoppingBag, label: 'Orders' },
   { to: '/checkout', icon: ShoppingCart, label: 'Cart' },
   { to: '/seller', icon: Store, label: 'Sell' },
+  { to: '/deals', icon: Tag, label: 'Deals' },
+  { to: '/rewards', icon: Gift, label: 'Rewards' },
+  { to: '/affiliate', icon: Link2, label: 'Affiliate' },
   { to: '/analytics', icon: BarChart2, label: 'Analytics' },
   { to: '/pro', icon: Crown, label: 'Pro' },
   { to: '/ads', icon: Megaphone, label: 'Advertise' },

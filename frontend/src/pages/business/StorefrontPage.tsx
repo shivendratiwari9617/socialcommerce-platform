@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ShoppingBag, Loader2, MapPin, CalendarClock, X, Settings } from 'lucide-react';
 import { businessApi, commerceApi } from '../../api';
+import { growthApi } from '../../api/growth';
 import { useAuthStore } from '../../store/auth.store';
-import { useCartStore } from '../../store/cart.store';
+import { useAddToCart } from '../../hooks/useAddToCart';
+import { rememberAffiliate } from '../../lib/affiliate';
+import { PriceTag, effectivePrice } from '../../components/commerce/PriceTag';
 
 function BookingModal({ product, onClose }: Readonly<{ product: any; onClose: () => void }>) {
   const navigate = useNavigate();
@@ -36,7 +39,7 @@ function BookingModal({ product, onClose }: Readonly<{ product: any; onClose: ()
           <h2 className="text-lg font-semibold">Book {product.name}</h2>
           <button onClick={onClose} aria-label="Close"><X size={20} /></button>
         </div>
-        <p className="text-sm text-gray-500">${Number(product.price).toFixed(2)}. You pay the seller directly; the booking is confirmed by them.</p>
+        <p className="text-sm text-gray-500">${effectivePrice(product).toFixed(2)}. You pay the seller directly; the booking is confirmed by them.</p>
         <div>
           <label htmlFor="booking-when" className="block text-sm font-medium mb-1">Date and time</label>
           <input id="booking-when" type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} />
@@ -55,8 +58,18 @@ export default function StorefrontPage() {
   const params = useParams<{ id?: string; bizId?: string }>();
   const bizId = params.bizId ?? params.id;
   const user = useAuthStore((s) => s.user);
-  const cart = useCartStore();
+  const addProduct = useAddToCart();
+  const [searchParams] = useSearchParams();
+  const ref = searchParams.get('ref');
   const [bookingProduct, setBookingProduct] = useState<any | null>(null);
+
+  // A shared affiliate link: count the visit and remember the code for this product
+  useEffect(() => {
+    if (!ref) return;
+    growthApi.visit(ref)
+      .then((r) => { if (r.data.data.active) rememberAffiliate(r.data.data.productId, ref); })
+      .catch(() => { /* an unknown link just means no commission */ });
+  }, [ref]);
 
   const { data: biz, isLoading: bizLoading } = useQuery({
     queryKey: ['business', bizId],
@@ -77,16 +90,7 @@ export default function StorefrontPage() {
 
   const isOwner = biz.userId === user?.id;
 
-  const addToCart = (p: any) => {
-    const business = { id: biz.id, name: biz.businessName };
-    const item = { productId: p.id, name: p.name, price: Number(p.price), image: p.images?.[0] ?? null, maxQuantity: p.stockQuantity };
-    if (cart.add(business, item)) {
-      toast.success('Added to cart');
-    } else if (window.confirm(`Your cart has items from ${cart.businessName}. Start a new cart with ${biz.businessName}?`)) {
-      cart.replaceWith(business, item);
-      toast.success('Added to a new cart');
-    }
-  };
+  const addToCart = (p: any) => addProduct({ id: biz.id, name: biz.businessName }, p);
 
   return (
     <div className="max-w-3xl mx-auto py-4 px-4">
@@ -124,7 +128,7 @@ export default function StorefrontPage() {
               </div>
               <div className="p-3">
                 <p className="font-medium text-sm truncate">{p.name}</p>
-                <p className="text-brand-600 font-bold text-sm mt-0.5">${Number(p.price).toFixed(2)}</p>
+                <PriceTag product={p} className="mt-0.5" />
                 {p.stockQuantity !== null && !isService && !soldOut && p.stockQuantity <= 5 && (
                   <p className="text-xs text-amber-600 mt-0.5">Only {p.stockQuantity} left</p>
                 )}
