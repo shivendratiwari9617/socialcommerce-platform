@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { notifApi, socialApi } from '../api';
@@ -7,6 +8,8 @@ import toast from 'react-hot-toast';
 
 export default function NotificationsPage() {
   const qc = useQueryClient();
+  // Tracks actorIds we've already followed back this session, so the button can't be clicked twice
+  const [followedBackIds, setFollowedBackIds] = useState<Set<string>>(new Set());
 
   const { data, isLoading } = useQuery({
     queryKey: ['notifications'],
@@ -23,8 +26,10 @@ export default function NotificationsPage() {
   };
 
   const followBack = async (actorId: string) => {
+    if (followedBackIds.has(actorId)) return;
     try {
       await socialApi.follow(actorId);
+      setFollowedBackIds(prev => new Set(prev).add(actorId));
       toast.success('Following!');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Action failed');
@@ -88,8 +93,12 @@ export default function NotificationsPage() {
               </p>
 
               {n.type === 'follow' && n.actorId && (
-                <button onClick={() => followBack(n.actorId)} className="btn-secondary text-xs mt-2 inline-flex items-center gap-1 py-1">
-                  <UserPlus size={12} /> Follow back
+                <button
+                  onClick={() => followBack(n.actorId)}
+                  disabled={followedBackIds.has(n.actorId)}
+                  className="btn-secondary text-xs mt-2 inline-flex items-center gap-1 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <UserPlus size={12} /> {followedBackIds.has(n.actorId) ? 'Following' : 'Follow back'}
                 </button>
               )}
 

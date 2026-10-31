@@ -49,6 +49,10 @@ export class Story extends BaseEntity {
 
   @Column({ type: 'boolean', name: 'is_expired', default: false })
   isExpired: boolean;
+
+  // IDs of users tagged in this story (must be accounts the author follows)
+  @Column({ type: 'jsonb', name: 'tagged_user_ids', default: () => "'[]'" })
+  taggedUserIds: string[];
 }
 
 @Entity('story_views')

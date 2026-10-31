@@ -91,6 +91,28 @@ export class NotificationsProcessor extends WorkerHost {
           });
           break;
 
+        case 'mention':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.MENTION,
+            message: job.data.entityType === 'Story' ? 'tagged you in a story' : 'tagged you in a post',
+            entityType: job.data.entityType,
+            entityId: job.data.entityId,
+          });
+          break;
+
+        case 'post_share':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.POST_SHARE,
+            message: 'shared a post with you',
+            entityType: 'Post',
+            entityId: job.data.postId,
+          });
+          break;
+
         case 'missed_call':
           await this.notifService.create({
             recipientId: job.data.recipientId,

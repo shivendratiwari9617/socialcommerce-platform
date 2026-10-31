@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { usersApi, feedApi, socialApi } from '../api';
@@ -5,6 +6,8 @@ import { useAuthStore } from '../store/auth.store';
 import { MapPin, Link as LinkIcon, Calendar, Lock, Loader2, Settings, UserCheck, UserPlus, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import FollowListModal from '../components/profile/FollowListModal';
+import PostListModal from '../components/profile/PostListModal';
 
 function ConnectionAction({ userData, onRequest }: Readonly<{ userData: any; onRequest: () => void }>) {
   if (userData.connectionStatus === 'connected') {
@@ -66,6 +69,8 @@ export default function ProfilePage() {
   const { username } = useParams<{ username: string }>();
   const currentUser = useAuthStore(s => s.user);
   const qc = useQueryClient();
+  const [followListMode, setFollowListMode] = useState<'followers' | 'following' | null>(null);
+  const [showPostList, setShowPostList] = useState(false);
 
   const { data: userData, isLoading } = useQuery({
     queryKey: ['user', 'username', username],
@@ -83,7 +88,9 @@ export default function ProfilePage() {
     enabled: !!userData?.id && canViewPosts,
   });
 
-  const refreshProfile = () => qc.invalidateQueries({ queryKey: ['user', 'username', username] });
+  // Invalidate all profile queries (not just this one) since a follow/unfollow also changes
+  // the current user's own followingCount, which may be cached under a different username key
+  const refreshProfile = () => qc.invalidateQueries({ queryKey: ['user'] });
 
   const handleFollow = async () => {
     if (!userData) return;
@@ -196,9 +203,15 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex gap-6 mt-4 text-sm">
-              <span><strong>{userData.followersCount}</strong> followers</span>
-              <span><strong>{userData.followingCount}</strong> following</span>
-              <span><strong>{userData.postsCount}</strong> posts</span>
+              <button onClick={() => setFollowListMode('followers')} className="hover:underline">
+                <strong>{userData.followersCount}</strong> followers
+              </button>
+              <button onClick={() => setFollowListMode('following')} className="hover:underline">
+                <strong>{userData.followingCount}</strong> following
+              </button>
+              <button onClick={() => setShowPostList(true)} className="hover:underline">
+                <strong>{userData.postsCount}</strong> posts
+              </button>
             </div>
           </>
         )}
@@ -206,6 +219,11 @@ export default function ProfilePage() {
 
       {/* Posts grid */}
       {postsSection}
+
+      {followListMode && (
+        <FollowListModal userId={userData.id} mode={followListMode} onClose={() => setFollowListMode(null)} />
+      )}
+      {showPostList && <PostListModal userId={userData.id} onClose={() => setShowPostList(false)} />}
     </div>
   );
 }

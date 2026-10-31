@@ -81,6 +81,10 @@ export class Post extends BaseEntity {
   @JoinColumn({ name: 'original_post_id' })
   originalPost: Post | null;
 
+  // IDs of users tagged in this post (must be accounts the author follows)
+  @Column({ type: 'jsonb', name: 'tagged_user_ids', default: () => "'[]'" })
+  taggedUserIds: string[];
+
   @OneToMany(() => PostMedia, (media) => media.post)
   media: PostMedia[];
 }

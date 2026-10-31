@@ -4,12 +4,26 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, IsArray } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { StoriesService } from './stories.service';
 
 class CreateStoryDto {
   @IsOptional() @IsString() caption?: string;
+
+  // Sent as a JSON-stringified array in multipart form data
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') {
+      try { return JSON.parse(value); } catch { return []; }
+    }
+    return [];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  taggedUserIds?: string[];
 }
 
 class ReplyStoryDto {
@@ -33,7 +47,7 @@ export class StoriesController {
     @Req() req: any,
     @Ip() ip: string,
   ) {
-    return this.storiesService.create(req.user.id, file, dto.caption ?? null, ip);
+    return this.storiesService.create(req.user.id, file, dto.caption ?? null, dto.taggedUserIds, ip);
   }
 
   @Get('feed')

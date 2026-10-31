@@ -1,9 +1,12 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, LessThan } from 'typeorm';
+import { Repository, DataSource, LessThan, In } from 'typeorm';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { Story, StoryView, StoryLike } from '../../database/entities/story.entity';
 import { MessageType } from '../../database/entities/messaging.entity';
+import { Follow } from '../../database/entities/social.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { MessagingService } from '../messaging/messaging.service';
@@ -17,6 +20,8 @@ export class StoriesService {
     @InjectRepository(Story) private readonly storyRepo: Repository<Story>,
     @InjectRepository(StoryView) private readonly viewRepo: Repository<StoryView>,
     @InjectRepository(StoryLike) private readonly likeRepo: Repository<StoryLike>,
+    @InjectRepository(Follow) private readonly followRepo: Repository<Follow>,
+    @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly dataSource: DataSource,
@@ -24,10 +29,30 @@ export class StoriesService {
     private readonly messagingGateway: MessagingGateway,
   ) {}
 
-  async create(userId: string, file: Express.Multer.File, caption: string | null, ipAddress: string): Promise<Story> {
+  // Only lets a story tag accounts the author actually follows, de-duplicated and capped
+  private async resolveTaggedUserIds(authorId: string, candidateIds?: string[]): Promise<string[]> {
+    if (!candidateIds?.length) return [];
+    const uniqueIds = [...new Set(candidateIds)].filter((id) => id !== authorId).slice(0, 20);
+    if (uniqueIds.length === 0) return [];
+    const follows = await this.followRepo.find({
+      where: { followerId: authorId, followingId: In(uniqueIds), isAccepted: true },
+      select: ['followingId'],
+    });
+    const followingSet = new Set(follows.map((f) => f.followingId));
+    return uniqueIds.filter((id) => followingSet.has(id));
+  }
+
+  async create(
+    userId: string,
+    file: Express.Multer.File,
+    caption: string | null,
+    taggedUserIds: string[] | undefined,
+    ipAddress: string,
+  ): Promise<Story> {
     const { url } = await this.storage.save('stories', userId, file.buffer, file.originalname, file.mimetype);
     const thumbnailUrl = await this.storage.saveThumbnail('stories', userId, file.buffer, file.mimetype);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    const resolvedTaggedUserIds = await this.resolveTaggedUserIds(userId, taggedUserIds);
 
     return this.dataSource.transaction(async (manager) => {
       const story = manager.create(Story, {
@@ -37,10 +62,16 @@ export class StoriesService {
         mediaType: file.mimetype.startsWith('video') ? 'video' : 'image' as any,
         caption: caption ?? null,
         expiresAt,
+        taggedUserIds: resolvedTaggedUserIds,
         createdBy: userId,
       });
       await manager.save(Story, story);
       await this.audit.log({ actorId: userId, action: 'CREATE_STORY', entityType: 'Story', entityId: story.id, ipAddress, manager });
+
+      for (const taggedUserId of resolvedTaggedUserIds) {
+        await this.notifQueue.add('mention', { actorId: userId, recipientId: taggedUserId, entityType: 'Story', entityId: story.id });
+      }
+
       return story;
     });
   }

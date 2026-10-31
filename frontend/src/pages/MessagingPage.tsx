@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { messagingApi, searchApi } from '../api';
 import { useAuthStore } from '../store/auth.store';
@@ -131,6 +131,32 @@ function StoryReplyTag({ isMine, story }: Readonly<{ isMine: boolean; story: any
   );
 }
 
+function PostShareCard({ isMine, post }: Readonly<{ isMine: boolean; post: any }>) {
+  if (!post || post.isDeleted) {
+    return (
+      <div className={`rounded-lg px-2 py-1.5 mb-1.5 text-xs italic ${isMine ? 'bg-white/15 text-white/80' : 'bg-white text-gray-500'}`}>
+        This post is no longer available
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={`/posts/${post.id}`}
+      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 mb-1.5 ${isMine ? 'bg-white/15' : 'bg-white'}`}
+    >
+      <div className="w-10 h-10 rounded-md bg-gray-300 overflow-hidden flex-shrink-0">
+        {post.thumbnailUrl && <img src={post.thumbnailUrl} alt="" className="w-full h-full object-cover" />}
+      </div>
+      <div className="min-w-0">
+        <p className={`text-xs font-semibold ${isMine ? 'text-white' : 'text-gray-700'}`}>@{post.username}</p>
+        {post.caption && (
+          <p className={`text-xs truncate ${isMine ? 'text-white/80' : 'text-gray-500'}`}>{post.caption}</p>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 function MessageBubble({
   msg, isMine, isEditingThis, editingText, setEditingText, startEditMessage, cancelEditMessage, saveEditMessage, removeMessage,
 }: Readonly<{
@@ -142,6 +168,7 @@ function MessageBubble({
     <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-xs rounded-2xl px-4 py-2 text-sm ${isMine ? 'bg-brand-500 text-white' : 'bg-gray-100 text-gray-800'}`}>
         {msg.type === 'story_reply' && <StoryReplyTag isMine={isMine} story={msg.story} />}
+        {msg.type === 'post_share' && <PostShareCard isMine={isMine} post={msg.sharedPost} />}
         {isEditingThis ? (
           <div className="flex items-center gap-1.5">
             <input

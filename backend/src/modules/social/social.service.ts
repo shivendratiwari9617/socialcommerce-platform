@@ -389,6 +389,8 @@ export class SocialService {
       await this.shareRepo.save(this.shareRepo.create({
         userId, postId, shareType: 'direct', createdBy: userId,
       }));
+
+      await this.notifQueue.add('post_share', { actorId: userId, recipientId, postId });
     }
 
     await this.postRepo.increment({ id: postId }, 'sharesCount', validRecipientIds.length);
@@ -396,10 +398,6 @@ export class SocialService {
       actorId: userId, action: 'SHARE_POST', entityType: 'Post', entityId: postId,
       afterState: { recipientIds: validRecipientIds }, ipAddress,
     });
-
-    if (post.userId !== userId) {
-      await this.notifQueue.add('post_share', { actorId: userId, recipientId: post.userId, postId });
-    }
 
     return { shared: true, count: validRecipientIds.length, messages };
   }

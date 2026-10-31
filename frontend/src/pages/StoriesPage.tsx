@@ -3,10 +3,12 @@ import { storiesApi } from '../api';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { PlusCircle, Loader2 } from 'lucide-react';
+import TagPeopleInput from '../components/posts/TagPeopleInput';
 
 export default function StoriesPage() {
   const [file, setFile] = useState<File | null>(null);
   const [caption, setCaption] = useState('');
+  const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -18,10 +20,12 @@ export default function StoriesPage() {
       const fd = new FormData();
       fd.append('media', file);
       if (caption) fd.append('caption', caption);
+      if (taggedUserIds.length > 0) fd.append('taggedUserIds', JSON.stringify(taggedUserIds));
       await storiesApi.create(fd);
       toast.success('Story posted! It will disappear in 24 hours.');
       setFile(null);
       setCaption('');
+      setTaggedUserIds([]);
       qc.invalidateQueries({ queryKey: ['stories'] });
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to post story');
@@ -45,6 +49,7 @@ export default function StoriesPage() {
           value={caption}
           onChange={e => setCaption(e.target.value)}
         />
+        <TagPeopleInput selected={taggedUserIds} onChange={setTaggedUserIds} />
         <button onClick={handleCreate} disabled={submitting || !file} className="btn-primary w-full flex items-center justify-center gap-2">
           {submitting ? <><Loader2 size={16} className="animate-spin" /> Posting…</> : 'Post Story'}
         </button>

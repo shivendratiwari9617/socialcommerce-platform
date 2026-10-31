@@ -3,12 +3,14 @@ import { PlusSquare, X, Image, Type, Video } from 'lucide-react';
 import { postsApi } from '../../api';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
+import TagPeopleInput from './TagPeopleInput';
 
 export default function CreatePostButton() {
   const [open, setOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [type, setType] = useState('text');
   const [file, setFile] = useState<File | null>(null);
+  const [taggedUserIds, setTaggedUserIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
@@ -21,13 +23,16 @@ export default function CreatePostButton() {
       fd.append('type', type);
       fd.append('caption', caption);
       if (file) fd.append('media', file);
+      if (taggedUserIds.length > 0) fd.append('taggedUserIds', JSON.stringify(taggedUserIds));
       await postsApi.create(fd);
       toast.success('Post created!');
       setOpen(false);
       setCaption('');
       setFile(null);
+      setTaggedUserIds([]);
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['posts'] });
+      qc.invalidateQueries({ queryKey: ['user'] }); // refreshes the posts-count stat on profile pages
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to create post');
     } finally {
@@ -84,6 +89,8 @@ export default function CreatePostButton() {
                 </button>
               </>
             )}
+
+            <TagPeopleInput selected={taggedUserIds} onChange={setTaggedUserIds} />
 
             <button onClick={handleSubmit} disabled={submitting} className="btn-primary w-full">
               {submitting ? 'Posting…' : 'Post'}

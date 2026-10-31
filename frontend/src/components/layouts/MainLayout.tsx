@@ -5,7 +5,9 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { authApi } from '../../api';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 
 const navItems = [
@@ -28,9 +30,27 @@ const comingSoonItems = [
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
+  const token = useAuthStore((s) => s.accessToken);
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const qc = useQueryClient();
+
+  // Live-push new notifications over the shared /ws socket for as long as the user is logged in
+  useEffect(() => {
+    if (!token) return;
+    const socket = io('/ws', { path: '/ws/socket.io/', auth: { token }, transports: ['websocket'] });
+
+    socket.on('new_notification', (notif: { message: string; actor?: { displayName?: string; username?: string } }) => {
+      const actorName = notif.actor?.displayName || notif.actor?.username;
+      toast(actorName ? `${actorName} ${notif.message}` : notif.message, { icon: '🔔' });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [token, qc]);
 
   const handleLogout = async () => {
     try {

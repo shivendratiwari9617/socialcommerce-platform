@@ -5,6 +5,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 
 import { Post, PostMedia, Hashtag, PostHashtag, PostType, PostVisibility } from '../../database/entities/post.entity';
+import { Follow } from '../../database/entities/social.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { StorageService } from '../../common/storage/storage.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
@@ -19,11 +20,26 @@ export class PostsService {
     @InjectRepository(PostMedia) private readonly mediaRepo: Repository<PostMedia>,
     @InjectRepository(Hashtag) private readonly hashtagRepo: Repository<Hashtag>,
     @InjectRepository(PostHashtag) private readonly postHashtagRepo: Repository<PostHashtag>,
+    @InjectRepository(Follow) private readonly followRepo: Repository<Follow>,
     @InjectQueue('posts') private readonly postsQueue: Queue,
+    @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly dataSource: DataSource,
   ) {}
+
+  // Only lets a post tag accounts the author actually follows, de-duplicated and capped
+  private async resolveTaggedUserIds(authorId: string, candidateIds?: string[]): Promise<string[]> {
+    if (!candidateIds?.length) return [];
+    const uniqueIds = [...new Set(candidateIds)].filter((id) => id !== authorId).slice(0, 20);
+    if (uniqueIds.length === 0) return [];
+    const follows = await this.followRepo.find({
+      where: { followerId: authorId, followingId: In(uniqueIds), isAccepted: true },
+      select: ['followingId'],
+    });
+    const followingSet = new Set(follows.map((f) => f.followingId));
+    return uniqueIds.filter((id) => followingSet.has(id));
+  }
 
   async create(
     dto: CreatePostDto,
@@ -31,6 +47,8 @@ export class PostsService {
     files: Express.Multer.File[],
     ipAddress: string,
   ): Promise<Post> {
+    const taggedUserIds = await this.resolveTaggedUserIds(userId, dto.taggedUserIds);
+
     return this.dataSource.transaction(async (manager) => {
       const post = manager.create(Post, {
         userId,
@@ -38,6 +56,7 @@ export class PostsService {
         caption: dto.caption ?? null,
         visibility: dto.visibility ?? PostVisibility.PUBLIC,
         location: dto.location ?? null,
+        taggedUserIds,
         createdBy: userId,
       });
       await manager.save(Post, post);
@@ -90,6 +109,10 @@ export class PostsService {
 
       // Enqueue feed distribution (async — doesn't block response)
       await this.postsQueue.add('distribute-feed', { postId: post.id, userId });
+
+      for (const taggedUserId of taggedUserIds) {
+        await this.notifQueue.add('mention', { actorId: userId, recipientId: taggedUserId, entityType: 'Post', entityId: post.id });
+      }
 
       // Update posts_count
       await manager.query(`UPDATE users SET posts_count = posts_count + 1 WHERE id = $1`, [userId]);

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification, NotificationType } from '../../database/entities/notification.entity';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
+import { MessagingGateway } from '../messaging/messaging.gateway';
 
 @Injectable()
 export class NotificationsService {
@@ -11,6 +12,7 @@ export class NotificationsService {
   constructor(
     @InjectRepository(Notification)
     private readonly notifRepo: Repository<Notification>,
+    private readonly messagingGateway: MessagingGateway,
   ) {}
 
   async create(params: {
@@ -30,7 +32,12 @@ export class NotificationsService {
       entityId: params.entityId ?? null,
       createdBy: params.actorId ?? null,
     });
-    return this.notifRepo.save(notif);
+    const saved = await this.notifRepo.save(notif);
+
+    // Push live over the existing /ws socket — the recipient's client joins `user:<id>` on connect
+    this.messagingGateway.server.to(`user:${params.recipientId}`).emit('new_notification', saved);
+
+    return saved;
   }
 
   async getForUser(userId: string, pagination: PaginationDto) {

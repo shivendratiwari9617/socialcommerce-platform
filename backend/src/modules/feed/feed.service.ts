@@ -88,8 +88,9 @@ export class FeedService {
       .leftJoinAndSelect('op.user', 'ou')
       .where('p.visibility = :vis', { vis: 'public' })
       .andWhere('p.deleted_at IS NULL')
-      .orderBy('p.feedScore', 'DESC')
-      .addOrderBy('p.createdAt', 'DESC')
+      // Recency-first so freshly created posts surface immediately; feedScore only breaks ties among same-time posts
+      .orderBy('p.createdAt', 'DESC')
+      .addOrderBy('p.feedScore', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
