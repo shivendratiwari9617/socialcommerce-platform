@@ -23,7 +23,7 @@
 | 2 | Transactions | Marketplace commission | ✅ **Passed local gate (2026-11-01):** 83/83 API checks plus a full buy, sell, ship and book run in the browser (test-mode payments). Not done: Stripe.js card form, payouts, webhooks (need a Stripe account), plus backlog rows (variants, shipping rates, reviews, disputes) |
 | 3 | Power-user tier | Freemium subscriptions | ✅ **Passed local gate (2026-11-01):** 66/66 API checks plus browser checks, Phases 1 and 2 re-run green. Core Pro tier done (subscription, badge, insights, pins, themes, links, drafts, scheduling). Not done: card billing (needs Stripe Billing), creator subscriptions, higher-quality uploads, ad-free (no ads exist yet), bulk tools |
 | 4 | Scale-dependent monetisation | Advertising | ✅ **Passed local gate (2026-11-01):** 90/90 API checks plus a browser run (create, review, serve, click, bill, report), Phases 1 to 3 re-run green. Done: wallet, campaigns, review, serving, targeting, CPC and CPM billing, budgets, hiding, reports, boost, Pro ad-free. Not done: card top-ups and invoices (need Stripe), conversions, interest targeting, stories and search placements |
-| 5 | Data and insights | B2B reports | ⬜ Not started |
+| 5 | Data and insights | B2B reports | ✅ **Passed local gate (2026-11-01):** 102/102 API checks plus a browser run (opt-in, reports, API key, emailed report, access rules), Phases 1 to 4 re-run green. Done: opt-in consent and privacy page, anonymised sales and hashtag reports with a minimum group size, CSV export, API keys, emailed reports. Not done: data warehouse (queries run on the live database), government partnerships, legal review of the policy text |
 | 6 | Advanced differentiators | Mixed | ⬜ Proposed |
 | 7 | Global scale, premium experience, reliability | n/a (enables every phase) | ⬜ Not started. Code-level foundations during Stage A, cloud items from Stage B |
 | X | Cross-cutting (security, quality, frontend basics) | n/a | 🟡 Foundations done, hardening needed |
@@ -189,6 +189,7 @@ These block meaningful testing, so fix them first.
 | 22 | 3 | Raw `UPDATE ... RETURNING` through the ORM returns `[rows, count]`, so the first scheduler version published nothing | High | ✅ Fixed, with recovery of rows stuck in publishing |
 | 23 | 3 | Phase 3 scheduler test raced the minute scheduler | Low | ✅ Fixed in the test |
 | 24 | 4 | A campaign with a nearly empty wallet could be resumed and would stop again at once | Low | ✅ Fixed (needs enough for one billable event) |
+| 25 | 5 | Consent switch accepted any text such as "maybe" as true because of implicit type conversion | Medium | ✅ Fixed (reads the raw value; caught by the Phase 5 suite) |
 
 ### A.9 Features that blocked local testing
 
@@ -488,12 +489,12 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Privacy policy, consent and opt-in framework | ⬜ | **Prerequisite for everything in this phase** |
-| Anonymised aggregation pipeline (data warehouse) | ⬜ | |
-| Trend reports by category, city and period | ⬜ | |
-| Insights dashboard for brands | ⬜ | |
-| Scheduled report delivery and exports (CSV, API) | ⬜ | |
-| Public / government data partnerships | ⬜ | |
+| Privacy policy, consent and opt-in framework | ✅ | Off by default. Privacy page with plain-language policy and an on/off switch, stored with the policy version and time, every change in the audit log, withdrawal takes effect on the next report. Policy wording is a draft: it needs legal review before launch. No "download my data" or "delete my data" tool yet |
+| Anonymised aggregation pipeline (data warehouse) | 🟡 | Aggregation runs as SQL on the live database at request time, using only opted-in members, public posts and paid orders. Groups with fewer than `INSIGHTS_MIN_GROUP_SIZE` contributors are hidden (never below 2; 5 recommended, local `.env` uses 2 so a few test accounts can see data). A separate warehouse is only worth building at real volume |
+| Trend reports by category, city and period | ✅ | Sales by business category or city (transactions, sales, average order, sellers, change vs the previous period) with a time series by day, week or month; trending hashtags with optional city filter. Cities are matched on free text, so spelling variants are separate groups |
+| Insights dashboard for brands | ✅ | Market insights page for business accounts and admins |
+| Scheduled report delivery and exports (CSV, API) | ✅ | CSV download (spreadsheet-safe), API keys (hashed, shown once, up to 5, revocable) for `/api/market-insights/v1/*`, weekly or monthly emailed reports with the CSV attached (hourly scheduler, safe against double sends) |
+| Public / government data partnerships | ⬜ | Business and legal work, nothing to build locally |
 
 ---
 

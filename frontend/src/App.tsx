@@ -30,6 +30,8 @@ import ScheduledPostsPage from './pages/ScheduledPostsPage';
 import AdManagerPage from './pages/ads/AdManagerPage';
 import AdReportPage from './pages/ads/AdReportPage';
 import AdReviewPage from './pages/ads/AdReviewPage';
+import MarketInsightsPage from './pages/market/MarketInsightsPage';
+import PrivacyPage from './pages/PrivacyPage';
 import CheckoutPage from './pages/commerce/CheckoutPage';
 import OrdersPage from './pages/commerce/OrdersPage';
 import AnalyticsDashboardPage from './pages/analytics/AnalyticsDashboardPage';
@@ -76,6 +78,7 @@ export default function App() {
         <Route path="/ads" element={<AdManagerPage />} />
         <Route path="/ads/:id" element={<AdReportPage />} />
         <Route path="/admin/ads" element={<AdReviewPage />} />
+        <Route path="/market" element={<MarketInsightsPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/storefront/:bizId" element={<StorefrontPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
@@ -84,6 +87,7 @@ export default function App() {
         <Route path="/admin/moderation" element={<ModerationQueuePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/settings/profile" element={<EditProfilePage />} />
+        <Route path="/settings/privacy" element={<PrivacyPage />} />
         <Route path="/settings/connection-requests" element={<ConnectionRequestsPage />} />
       </Route>
 

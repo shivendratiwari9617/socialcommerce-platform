@@ -118,6 +118,16 @@ export class User extends BaseEntity {
   @Column({ type: 'timestamptz', name: 'pro_until', nullable: true })
   proUntil: Date | null;
 
+  // Opt-in to having anonymised, aggregated activity included in market reports (off by default)
+  @Column({ type: 'boolean', name: 'insights_consent', default: false })
+  insightsConsent: boolean;
+
+  @Column({ type: 'timestamptz', name: 'insights_consent_at', nullable: true })
+  insightsConsentAt: Date | null;
+
+  @Column({ type: 'varchar', length: 16, name: 'insights_consent_version', nullable: true })
+  insightsConsentVersion: string | null;
+
   @Column({ type: 'varchar', length: 24, name: 'profile_theme', default: 'default' })
   profileTheme: string;
 

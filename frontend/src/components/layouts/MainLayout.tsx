@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone, TrendingUp,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { useCartStore, cartCount } from '../../store/cart.store';
@@ -25,10 +25,8 @@ const navItems = [
   { to: '/ads', icon: Megaphone, label: 'Advertise' },
 ];
 
-// Coming-soon roadmap items with feature flags
-const comingSoonItems = [
-  { label: 'Trend Insights', phase: 'Phase 5', featureFlag: 'VITE_FEATURE_TREND_INSIGHTS' },
-];
+// Roadmap items not built yet (none right now); each is hidden once its feature flag is on
+const comingSoonItems: Array<{ label: string; phase: string; featureFlag: string }> = [];
 
 export default function MainLayout() {
   const { user, logout } = useAuthStore();
@@ -114,6 +112,17 @@ export default function MainLayout() {
             </Link>
           ))}
 
+          {(user?.profileType === 'business' || user?.role === 'admin') && (
+            <Link
+              to="/market"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${location.pathname === '/market' ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50'}`}
+            >
+              <TrendingUp size={18} />
+              Market insights
+            </Link>
+          )}
+
           {(user?.role === 'admin' || user?.role === 'moderator') && (
             <Link
               to="/admin/moderation"
@@ -135,6 +144,7 @@ export default function MainLayout() {
           )}
 
           {/* Coming soon items */}
+          {comingSoonItems.length > 0 && (
           <div className="pt-4">
             <p className="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
               Roadmap
@@ -152,6 +162,7 @@ export default function MainLayout() {
               );
             })}
           </div>
+          )}
         </nav>
 
         {/* User section */}

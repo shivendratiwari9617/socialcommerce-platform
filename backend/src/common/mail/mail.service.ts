@@ -31,9 +31,12 @@ export class MailService {
   }
 
   // Mail failures must never break the request that triggered them
-  async send(to: string, subject: string, html: string, text: string): Promise<void> {
+  async send(
+    to: string, subject: string, html: string, text: string,
+    attachments?: Array<{ filename: string; content: string; contentType: string }>,
+  ): Promise<void> {
     try {
-      await this.transporter.sendMail({ from: this.from, to, subject, html, text });
+      await this.transporter.sendMail({ from: this.from, to, subject, html, text, attachments });
     } catch (err) {
       this.logger.warn(`Could not send "${subject}" email: ${(err as Error).message}`);
     }

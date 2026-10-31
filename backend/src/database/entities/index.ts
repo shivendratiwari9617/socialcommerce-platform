@@ -18,6 +18,7 @@ import { AuthToken } from './auth-token.entity';
 import { Subscription } from './subscription.entity';
 import { ScheduledPost } from './scheduled-post.entity';
 import { AdWallet, AdCampaign, AdImpression, AdHide } from './ads.entity';
+import { InsightApiKey, InsightSubscription } from './insights.entity';
 
 export const entities = [
   AuditLog,
@@ -28,6 +29,8 @@ export const entities = [
   AdCampaign,
   AdImpression,
   AdHide,
+  InsightApiKey,
+  InsightSubscription,
   User,
   Post,
   PostMedia,
