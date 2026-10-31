@@ -27,6 +27,9 @@ import SellerDashboardPage from './pages/business/SellerDashboardPage';
 import ProPage from './pages/ProPage';
 import InsightsPage from './pages/analytics/InsightsPage';
 import ScheduledPostsPage from './pages/ScheduledPostsPage';
+import AdManagerPage from './pages/ads/AdManagerPage';
+import AdReportPage from './pages/ads/AdReportPage';
+import AdReviewPage from './pages/ads/AdReviewPage';
 import CheckoutPage from './pages/commerce/CheckoutPage';
 import OrdersPage from './pages/commerce/OrdersPage';
 import AnalyticsDashboardPage from './pages/analytics/AnalyticsDashboardPage';
@@ -70,6 +73,9 @@ export default function App() {
         <Route path="/pro" element={<ProPage />} />
         <Route path="/insights" element={<InsightsPage />} />
         <Route path="/scheduled" element={<ScheduledPostsPage />} />
+        <Route path="/ads" element={<AdManagerPage />} />
+        <Route path="/ads/:id" element={<AdReportPage />} />
+        <Route path="/admin/ads" element={<AdReviewPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/storefront/:bizId" element={<StorefrontPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

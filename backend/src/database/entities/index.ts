@@ -17,12 +17,17 @@ import { AnalyticsEvent } from './analytics.entity';
 import { AuthToken } from './auth-token.entity';
 import { Subscription } from './subscription.entity';
 import { ScheduledPost } from './scheduled-post.entity';
+import { AdWallet, AdCampaign, AdImpression, AdHide } from './ads.entity';
 
 export const entities = [
   AuditLog,
   AuthToken,
   Subscription,
   ScheduledPost,
+  AdWallet,
+  AdCampaign,
+  AdImpression,
+  AdHide,
   User,
   Post,
   PostMedia,

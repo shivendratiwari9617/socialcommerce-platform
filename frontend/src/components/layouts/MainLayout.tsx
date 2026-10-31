@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { useCartStore, cartCount } from '../../store/cart.store';
@@ -22,11 +22,11 @@ const navItems = [
   { to: '/seller', icon: Store, label: 'Sell' },
   { to: '/analytics', icon: BarChart2, label: 'Analytics' },
   { to: '/pro', icon: Crown, label: 'Pro' },
+  { to: '/ads', icon: Megaphone, label: 'Advertise' },
 ];
 
 // Coming-soon roadmap items with feature flags
 const comingSoonItems = [
-  { label: 'Ad Manager', phase: 'Phase 4', featureFlag: 'VITE_FEATURE_AD_MANAGER' },
   { label: 'Trend Insights', phase: 'Phase 5', featureFlag: 'VITE_FEATURE_TREND_INSIGHTS' },
 ];
 
@@ -121,6 +121,16 @@ export default function MainLayout() {
             >
               <ShoppingBag size={18} />
               Moderation Queue
+            </Link>
+          )}
+
+          {(user?.role === 'admin' || user?.role === 'moderator') && (
+            <Link
+              to="/admin/ads"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Megaphone size={18} />
+              Ad Review
             </Link>
           )}
 

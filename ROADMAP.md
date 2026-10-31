@@ -22,7 +22,7 @@
 | 1 | Social core + storefront basics | Business tool subscriptions | ✅ **Passed local gate (2026-11-01):** 77/77 API checks plus browser checks. Remaining Phase 1 rows marked ⬜ are backlog items (group chat, carousels, polls, 2FA, etc.), not blockers for Phase 2 |
 | 2 | Transactions | Marketplace commission | ✅ **Passed local gate (2026-11-01):** 83/83 API checks plus a full buy, sell, ship and book run in the browser (test-mode payments). Not done: Stripe.js card form, payouts, webhooks (need a Stripe account), plus backlog rows (variants, shipping rates, reviews, disputes) |
 | 3 | Power-user tier | Freemium subscriptions | ✅ **Passed local gate (2026-11-01):** 66/66 API checks plus browser checks, Phases 1 and 2 re-run green. Core Pro tier done (subscription, badge, insights, pins, themes, links, drafts, scheduling). Not done: card billing (needs Stripe Billing), creator subscriptions, higher-quality uploads, ad-free (no ads exist yet), bulk tools |
-| 4 | Scale-dependent monetisation | Advertising | ⬜ Not started |
+| 4 | Scale-dependent monetisation | Advertising | ✅ **Passed local gate (2026-11-01):** 90/90 API checks plus a browser run (create, review, serve, click, bill, report), Phases 1 to 3 re-run green. Done: wallet, campaigns, review, serving, targeting, CPC and CPM billing, budgets, hiding, reports, boost, Pro ad-free. Not done: card top-ups and invoices (need Stripe), conversions, interest targeting, stories and search placements |
 | 5 | Data and insights | B2B reports | ⬜ Not started |
 | 6 | Advanced differentiators | Mixed | ⬜ Proposed |
 | 7 | Global scale, premium experience, reliability | n/a (enables every phase) | ⬜ Not started. Code-level foundations during Stage A, cloud items from Stage B |
@@ -188,6 +188,7 @@ These block meaningful testing, so fix them first.
 | 21 | 2 | Analytics page was locked to "business" profile type even for users who own a store | Low | ✅ Fixed |
 | 22 | 3 | Raw `UPDATE ... RETURNING` through the ORM returns `[rows, count]`, so the first scheduler version published nothing | High | ✅ Fixed, with recovery of rows stuck in publishing |
 | 23 | 3 | Phase 3 scheduler test raced the minute scheduler | Low | ✅ Fixed in the test |
+| 24 | 4 | A campaign with a nearly empty wallet could be resumed and would stop again at once | Low | ✅ Fixed (needs enough for one billable event) |
 
 ### A.9 Features that blocked local testing
 
@@ -454,7 +455,7 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 | Advanced profile customisation (themes, layouts) | 🟡 | Six cover themes and up to 8 bio links (http and https only). No custom layouts |
 | Higher-quality uploads (larger files, HD video) | ⬜ | Same limits for everyone today |
 | Post scheduling and drafts | 🟡 | Drafts free, scheduling Pro, scheduler runs every minute and is safe across API and worker. **Text only**: media is not stored with drafts yet |
-| Ad-free browsing | ⬜ | No ads exist yet; becomes real in Phase 4 |
+| Ad-free browsing | ✅ | Pro members are never served ads (tested) |
 | Advanced analytics on own content (reach, audience, best times) | 🟡 | Insights page: totals, engagement rate, follower growth, top posts, 7/30/90 days. No audience demographics or best-time analysis |
 | Creator subscriptions (fans pay for exclusive content) | ⬜ | |
 | Subscriber-only posts and stories | ⬜ | |
@@ -469,15 +470,15 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Sponsored posts in feed (clearly labelled) | ⬜ | |
-| Ad manager UI (campaigns, budget, schedule, creative) | ⬜ | |
-| Audience targeting (interests, location, demographics) | ⬜ | |
-| Ad auction and frequency capping | ⬜ | |
-| Ad performance reporting (impressions, clicks, conversions) | ⬜ | |
-| Boost an existing post | ⬜ | |
-| Advertiser billing and invoices | ⬜ | |
-| Ad review and policy enforcement | ⬜ | |
-| Sponsored stories, search and Discover placements | ⬜ | |
+| Sponsored posts in feed (clearly labelled) | ✅ | "Sponsored" card after the third post on Home and Discover, with "why am I seeing this", hide, and a Pro ad-free link. The view is reported only when the card is on screen |
+| Ad manager UI (campaigns, budget, schedule, creative) | ✅ | Wallet, campaign list with live stats, create form, pause and resume, per-campaign report. Image upload supported. Start time is "now" (no future start picker) |
+| Audience targeting (interests, location, demographics) | 🟡 | Location (matches profile text), age range, account type. No interest targeting (the platform does not track interests yet) |
+| Ad auction and frequency capping | ✅ | Highest expected revenue per 1000 views wins (CPC bids scaled by a smoothed click rate), 3 views per ad per user per day, daily and total budget caps, hidden ads respected |
+| Ad performance reporting (impressions, clicks, conversions) | 🟡 | Views, clicks, CTR, spend, average cost per click, daily breakdown. No conversion tracking |
+| Boost an existing post | ✅ | Pick one of your public posts in the campaign form |
+| Advertiser billing and invoices | 🟡 | Prepaid wallet with atomic billing per view or click, auto-stop when funds run out, auto-restart on top-up. Test-mode top-ups only; no invoices or card payments |
+| Ad review and policy enforcement | ✅ | Banned-phrase check at creation and edit, destination link validation, moderator review queue with required rejection reason, creative edits go back to review, advertiser notified |
+| Sponsored stories, search and Discover placements | 🟡 | Home and Discover feeds only |
 
 ---
 

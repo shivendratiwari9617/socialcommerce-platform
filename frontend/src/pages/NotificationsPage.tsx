@@ -24,6 +24,7 @@ export default function NotificationsPage() {
     if (n.entityType === 'Post' && n.entityId) return `/posts/${n.entityId}`;
     if (n.entityType === 'Order') return '/orders';
     if (n.entityType === 'Booking') return '/orders?tab=bookings';
+    if (n.entityType === 'AdCampaign') return '/ads';
     if (n.entityType === 'Story') return '/stories';
     return null;
   };

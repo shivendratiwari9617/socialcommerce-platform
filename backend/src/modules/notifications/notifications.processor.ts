@@ -136,6 +136,17 @@ export class NotificationsProcessor extends WorkerHost {
           });
           break;
 
+        case 'ad_review':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.SYSTEM,
+            message: job.data.message,
+            entityType: 'AdCampaign',
+            entityId: job.data.campaignId,
+          });
+          break;
+
         case 'missed_call':
           await this.notifService.create({
             recipientId: job.data.recipientId,

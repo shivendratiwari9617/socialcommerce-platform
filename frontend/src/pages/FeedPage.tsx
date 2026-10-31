@@ -3,6 +3,7 @@ import { feedApi } from '../api';
 import PostCard from '../components/posts/PostCard';
 import StoriesBar from '../components/stories/StoriesBar';
 import CreatePostButton from '../components/posts/CreatePostButton';
+import SponsoredCard from '../components/ads/SponsoredCard';
 import { Loader2 } from 'lucide-react';
 
 export default function FeedPage() {
@@ -42,7 +43,13 @@ export default function FeedPage() {
         </div>
       ) : (
         <>
-          {posts.map((post: any) => <PostCard key={post.id} post={post} />)}
+          {posts.map((post: any, i: number) => (
+            <div key={post.id} className="space-y-4">
+              <PostCard post={post} />
+              {i === 2 && <SponsoredCard placement="home" />}
+            </div>
+          ))}
+          {posts.length > 0 && posts.length < 3 && <SponsoredCard placement="home" />}
           {hasNextPage && (
             <button
               onClick={() => fetchNextPage()}
