@@ -20,11 +20,16 @@ export class FeedService {
 
   // Attaches each post's media list in a single extra query — avoids the row
   // multiplication/pagination bugs that come from joining a one-to-many relation
-  // directly into a paginated query.
+  // directly into a paginated query. Also covers the embedded repost original.
   private async attachMedia(posts: Post[]): Promise<Post[]> {
-    if (posts.length === 0) return posts;
+    const targets: Post[] = [];
+    for (const p of posts) {
+      targets.push(p);
+      if (p.originalPost) targets.push(p.originalPost);
+    }
+    if (targets.length === 0) return posts;
     const media = await this.mediaRepo.find({
-      where: { postId: In(posts.map(p => p.id)) },
+      where: { postId: In(targets.map(p => p.id)) },
       order: { sortOrder: 'ASC' },
     });
     const byPost = new Map<string, PostMedia[]>();
@@ -32,12 +37,15 @@ export class FeedService {
       if (!byPost.has(m.postId)) byPost.set(m.postId, []);
       byPost.get(m.postId)!.push(m);
     }
-    for (const post of posts) post.media = byPost.get(post.id) || [];
+    for (const post of targets) post.media = byPost.get(post.id) || [];
     return posts;
   }
 
   /**
    * Chronological feed with basic ranking boost for recency + engagement.
+   * Shows every public post from any user (not just follows), plus
+   * followers-only posts from accounts the viewer follows, newest first
+   * so a fresh post from anyone reaches everyone's feed immediately.
    * Never returns unbounded result sets — always paginated.
    */
   async getHomeFeed(userId: string, pagination: PaginationDto) {
@@ -51,20 +59,18 @@ export class FeedService {
     const followingIds = follows.map(f => f.followingId);
     followingIds.push(userId); // include own posts
 
-    if (followingIds.length === 0) {
-      // Fall back to discovery feed (trending posts)
-      return this.getDiscoveryFeed(pagination);
-    }
-
-    // Ranked feed: order by pre-computed feedScore (updated by background worker) + recency
     const [items, total] = await this.postRepo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.user', 'u')
-      .where('p.user_id IN (:...ids)', { ids: followingIds })
-      .andWhere('p.visibility IN (:...vis)', { vis: ['public', 'followers'] })
+      .leftJoinAndSelect('p.originalPost', 'op')
+      .leftJoinAndSelect('op.user', 'ou')
+      .where(
+        '(p.visibility = :publicVis) OR (p.user_id IN (:...ids) AND p.visibility IN (:...followVis))',
+        { publicVis: 'public', ids: followingIds, followVis: ['public', 'followers'] },
+      )
       .andWhere('p.deleted_at IS NULL')
-      .orderBy('p.feedScore', 'DESC')
-      .addOrderBy('p.createdAt', 'DESC')
+      .orderBy('p.createdAt', 'DESC')
+      .addOrderBy('p.feedScore', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
@@ -78,6 +84,8 @@ export class FeedService {
     const [items, total] = await this.postRepo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.user', 'u')
+      .leftJoinAndSelect('p.originalPost', 'op')
+      .leftJoinAndSelect('op.user', 'ou')
       .where('p.visibility = :vis', { vis: 'public' })
       .andWhere('p.deleted_at IS NULL')
       .orderBy('p.feedScore', 'DESC')
@@ -117,6 +125,8 @@ export class FeedService {
 
     const [items, total] = await this.postRepo
       .createQueryBuilder('p')
+      .leftJoinAndSelect('p.originalPost', 'op')
+      .leftJoinAndSelect('op.user', 'ou')
       .where('p.user_id = :userId', { userId: targetUserId })
       .andWhere('p.visibility IN (:...vis)', { vis: visibility })
       .andWhere('p.deleted_at IS NULL')

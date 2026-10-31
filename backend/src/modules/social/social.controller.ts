@@ -2,7 +2,7 @@ import {
   Controller, Post, Patch, Delete, Get, Param, Body, UseGuards, Req, Ip, Query, ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsArray, IsOptional, IsString, ArrayMinSize } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SocialService } from './social.service';
 import { PaginationDto } from '../../common/pagination/pagination.dto';
@@ -14,6 +14,18 @@ class AddCommentDto {
 
 class EditCommentDto {
   @IsString() content: string;
+}
+
+class SharePostDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  recipientIds: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  message?: string;
 }
 
 @ApiTags('Social')
@@ -129,9 +141,26 @@ export class SocialController {
     return this.socialService.savePost(req.user.id, postId, ip);
   }
 
+  @Delete('save/:postId')
+  @ApiOperation({ summary: 'Unsave a post' })
+  unsavePost(@Param('postId', ParseUUIDPipe) postId: string, @Req() req: any, @Ip() ip: string) {
+    return this.socialService.unsavePost(req.user.id, postId, ip);
+  }
+
   @Get('saved')
   @ApiOperation({ summary: 'Get current user\'s saved posts' })
   getSaved(@Req() req: any, @Query() pagination: PaginationDto) {
     return this.socialService.getSavedPosts(req.user.id, pagination);
+  }
+
+  @Post('share/:postId')
+  @ApiOperation({ summary: 'Share a post with followers/following via DM' })
+  sharePost(
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @Body() dto: SharePostDto,
+    @Req() req: any,
+    @Ip() ip: string,
+  ) {
+    return this.socialService.sharePost(req.user.id, postId, dto.recipientIds, dto.message ?? null, ip);
   }
 }

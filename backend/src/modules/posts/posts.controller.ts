@@ -8,6 +8,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagg
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
+import { RepostDto } from './dto/repost.dto';
 import { PaginationDto } from '../../common/pagination/pagination.dto';
 
 @ApiTags('Posts')
@@ -49,6 +50,17 @@ export class PostsController {
   @ApiOperation({ summary: 'Get media files for a post' })
   getMedia(@Param('id', ParseUUIDPipe) id: string) {
     return this.postsService.getMedia(id);
+  }
+
+  @Post(':id/repost')
+  @ApiOperation({ summary: 'Repost a post, optionally adding your own thoughts \u2014 repost is global/public' })
+  repost(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RepostDto,
+    @Req() req: any,
+    @Ip() ip: string,
+  ) {
+    return this.postsService.repost(id, req.user.id, dto.caption ?? null, ip);
   }
 
   @Delete(':id')

@@ -196,6 +196,9 @@ export default function MessagingPage() {
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  // Signals/candidates that arrive before the peer connection (or its remote description) is ready get queued and replayed, instead of silently dropped
+  const pendingSignalsRef = useRef<{ callId: string; from: string; signal: any }[]>([]);
+  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   // Get conversations
   const { data: convData } = useQuery({
@@ -237,6 +240,8 @@ export default function MessagingPage() {
     localStreamRef.current = null;
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    pendingSignalsRef.current = [];
+    pendingCandidatesRef.current = [];
     setActiveCall(null);
     setMuted(false);
   };
@@ -253,6 +258,36 @@ export default function MessagingPage() {
     };
     pcRef.current = pc;
     return pc;
+  };
+
+  // Applies an sdp/candidate signal, queueing candidates that race ahead of the remote description
+  const processSignal = async (pc: RTCPeerConnection, callId: string, from: string, signal: any) => {
+    if (signal.sdp) {
+      await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+      while (pendingCandidatesRef.current.length) {
+        const candidate = pendingCandidatesRef.current.shift()!;
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch { /* ignore */ }
+      }
+      if (signal.sdp.type === 'offer') {
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socketRef.current?.emit('call_signal', { callId, targetUserId: from, signal: { sdp: answer } });
+      }
+    } else if (signal.candidate) {
+      if (pc.remoteDescription) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(signal.candidate)); } catch { /* ignore */ }
+      } else {
+        pendingCandidatesRef.current.push(signal.candidate);
+      }
+    }
+  };
+
+  // Replays any call_signal messages that arrived before this peer connection existed
+  const drainPendingSignals = async (pc: RTCPeerConnection) => {
+    while (pendingSignalsRef.current.length) {
+      const { callId, from, signal } = pendingSignalsRef.current.shift()!;
+      await processSignal(pc, callId, from, signal);
+    }
   };
 
   // WebSocket connection — persists across conversation changes so calls work app-wide
@@ -286,6 +321,7 @@ export default function MessagingPage() {
       setActiveCall(prev => (prev ? { ...prev, status: 'connected' } : prev));
       const pc = createPeerConnection(call.calleeId, call.id);
       localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current!));
+      await drainPendingSignals(pc);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       socket.emit('call_signal', { callId: call.id, targetUserId: call.calleeId, signal: { sdp: offer } });
@@ -302,17 +338,12 @@ export default function MessagingPage() {
 
     socket.on('call_signal', async ({ callId, from, signal }) => {
       const pc = pcRef.current;
-      if (!pc) return;
-      if (signal.sdp) {
-        await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-        if (signal.sdp.type === 'offer') {
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          socket.emit('call_signal', { callId, targetUserId: from, signal: { sdp: answer } });
-        }
-      } else if (signal.candidate) {
-        try { await pc.addIceCandidate(new RTCIceCandidate(signal.candidate)); } catch { /* ignore */ }
+      if (!pc) {
+        // Our peer connection isn't created yet (e.g. call_accepted hasn't been processed) — replay once it exists
+        pendingSignalsRef.current.push({ callId, from, signal });
+        return;
       }
+      await processSignal(pc, callId, from, signal);
     });
 
     return () => { socket.disconnect(); };
@@ -378,6 +409,7 @@ export default function MessagingPage() {
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       const pc = createPeerConnection(callerId, call.id);
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
+      await drainPendingSignals(pc);
       setActiveCall({ callId: call.id, peerId: callerId, type: call.type, status: 'connected' });
       setIncomingCall(null);
       socketRef.current?.emit('call_accept', { callId: call.id });
@@ -519,6 +551,10 @@ export default function MessagingPage() {
           ) : (
             <div className="w-24 h-24 rounded-full bg-brand-500 flex items-center justify-center text-3xl font-semibold">
               {(activeCall.peerUsername || '?')[0]?.toUpperCase()}
+              {/* No visible video for voice calls, but the remote stream still needs an element to play its audio track */}
+              <video ref={remoteVideoRef} autoPlay playsInline className="hidden">
+                <track kind="captions" />
+              </video>
             </div>
           )}
           <div className="flex gap-4 mt-6">

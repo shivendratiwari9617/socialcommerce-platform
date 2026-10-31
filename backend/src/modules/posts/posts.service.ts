@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -99,29 +99,58 @@ export class PostsService {
   }
 
   async findById(id: string, requesterId?: string): Promise<Post> {
-    const post = await this.postRepo.findOne({ where: { id }, relations: ['user'] });
+    const post = await this.postRepo.findOne({ where: { id }, relations: ['user', 'originalPost', 'originalPost.user'] });
     if (!post) throw new NotFoundException('Post not found');
-    post.media = await this.mediaRepo.find({ where: { postId: id }, order: { sortOrder: 'ASC' } });
+    await this.attachMedia([post]);
     return post;
+  }
+
+  /**
+   * Reposts (with optional added thoughts) are just a new, globally-visible Post
+   * row that references the original via originalPostId — they flow through the
+   * feed exactly like any other post instead of needing separate plumbing.
+   */
+  async repost(originalPostId: string, userId: string, caption: string | null, ipAddress: string): Promise<Post> {
+    const original = await this.postRepo.findOne({ where: { id: originalPostId } });
+    if (!original) throw new NotFoundException('Post not found');
+    if (original.originalPostId) throw new BadRequestException('Cannot repost a repost — share the original post instead');
+
+    return this.dataSource.transaction(async (manager) => {
+      const post = manager.create(Post, {
+        userId,
+        type: PostType.TEXT,
+        caption: caption ?? null,
+        visibility: PostVisibility.PUBLIC,
+        originalPostId: original.id,
+        createdBy: userId,
+      });
+      await manager.save(Post, post);
+
+      await manager.increment(Post, { id: original.id }, 'repostsCount', 1);
+      await manager.query(`UPDATE users SET posts_count = posts_count + 1 WHERE id = $1`, [userId]);
+
+      await this.audit.log({
+        actorId: userId, action: 'REPOST', entityType: 'Post', entityId: post.id,
+        afterState: { originalPostId: original.id }, ipAddress, manager,
+      });
+
+      await this.postsQueue.add('distribute-feed', { postId: post.id, userId });
+
+      post.originalPost = original;
+      return post;
+    });
   }
 
   async findByUser(userId: string, pagination: PaginationDto) {
     const { page = 1, limit = 20 } = pagination;
     const [items, total] = await this.postRepo.findAndCount({
       where: { userId },
+      relations: ['originalPost', 'originalPost.user'],
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
-    if (items.length > 0) {
-      const media = await this.mediaRepo.find({ where: { postId: In(items.map(p => p.id)) }, order: { sortOrder: 'ASC' } });
-      const byPost = new Map<string, typeof media>();
-      for (const m of media) {
-        if (!byPost.has(m.postId)) byPost.set(m.postId, []);
-        byPost.get(m.postId)!.push(m);
-      }
-      for (const post of items) post.media = byPost.get(post.id) || [];
-    }
+    await this.attachMedia(items);
     return paginate(items, total, page, limit);
   }
 
@@ -141,5 +170,28 @@ export class PostsService {
 
   async getMedia(postId: string): Promise<PostMedia[]> {
     return this.mediaRepo.find({ where: { postId }, order: { sortOrder: 'ASC' } });
+  }
+
+  // Attaches media to posts AND to any embedded repost original, since the
+  // original is just another Post row that needs its own media populated.
+  private async attachMedia(posts: Post[]): Promise<Post[]> {
+    const targets: Post[] = [];
+    for (const p of posts) {
+      targets.push(p);
+      if (p.originalPost) targets.push(p.originalPost);
+    }
+    if (targets.length === 0) return posts;
+
+    const media = await this.mediaRepo.find({
+      where: { postId: In(targets.map(p => p.id)) },
+      order: { sortOrder: 'ASC' },
+    });
+    const byPost = new Map<string, PostMedia[]>();
+    for (const m of media) {
+      if (!byPost.has(m.postId)) byPost.set(m.postId, []);
+      byPost.get(m.postId)!.push(m);
+    }
+    for (const post of targets) post.media = byPost.get(post.id) || [];
+    return posts;
   }
 }

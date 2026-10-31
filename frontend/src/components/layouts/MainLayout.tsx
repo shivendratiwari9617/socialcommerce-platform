@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, BookOpen, Settings,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { authApi } from '../../api';
@@ -12,7 +12,6 @@ const navItems = [
   { to: '/', icon: Home, label: 'Home' },
   { to: '/discover', icon: Compass, label: 'Discover' },
   { to: '/search', icon: Search, label: 'Search' },
-  { to: '/stories', icon: BookOpen, label: 'Stories' },
   { to: '/communications', icon: MessageCircle, label: 'Communications' },
   { to: '/notifications', icon: Bell, label: 'Notifications' },
   { to: '/orders', icon: ShoppingBag, label: 'Orders' },
@@ -49,7 +48,7 @@ export default function MainLayout() {
         fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col
         transform transition-transform duration-200
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-        lg:translate-x-0 lg:static lg:flex
+        lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:flex
       `}>
         {/* Logo */}
         <div className="p-6 border-b">

@@ -1,9 +1,11 @@
-import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal, ChevronLeft, ChevronRight, Repeat2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { socialApi } from '../../api';
 import { formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
+import ShareModal from './ShareModal';
+import RepostModal from './RepostModal';
 
 interface PostCardProps {
   post: any;
@@ -61,6 +63,8 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
   const [likesCount, setLikesCount] = useState(post.likes_count ?? post.likesCount ?? 0);
+  const [showShare, setShowShare] = useState(false);
+  const [showRepost, setShowRepost] = useState(false);
 
   const handleLike = async () => {
     try {
@@ -78,14 +82,22 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
 
   const handleSave = async () => {
     try {
-      await socialApi.savePost(post.id);
-      setSaved(true);
-      toast.success('Post saved');
+      if (saved) {
+        await socialApi.unsavePost(post.id);
+        setSaved(false);
+        toast.success('Post unsaved');
+      } else {
+        await socialApi.savePost(post.id);
+        setSaved(true);
+        toast.success('Post saved');
+      }
     } catch { /* ignore */ }
   };
 
   const author = post.user || {};
   const createdAt = post.created_at || post.createdAt;
+  const originalPost = post.originalPost || post.original_post;
+  const originalAuthor = originalPost?.user || {};
 
   return (
     <div className="card overflow-hidden">
@@ -116,6 +128,27 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
       {/* Media */}
       <PostMediaGallery media={post.media} type={post.type} />
 
+      {/* Embedded original post preview, for reposts */}
+      {originalPost && (
+        <div className="mx-4 mb-3 border rounded-xl overflow-hidden">
+          <div className="p-3 flex items-center gap-2">
+            <Link to={`/profile/${originalAuthor.username}`} className="w-7 h-7 rounded-full bg-brand-100 overflow-hidden flex-shrink-0">
+              {originalAuthor.avatarUrl || originalAuthor.avatar_url
+                ? <img src={originalAuthor.avatarUrl || originalAuthor.avatar_url} alt="" className="w-full h-full object-cover" />
+                : <span className="w-full h-full flex items-center justify-center text-xs font-bold text-brand-600">{(originalAuthor.displayName || originalAuthor.display_name || '?')[0]}</span>
+              }
+            </Link>
+            <Link to={`/profile/${originalAuthor.username}`} className="text-sm font-semibold hover:underline">
+              {originalAuthor.displayName || originalAuthor.display_name || originalAuthor.username}
+            </Link>
+          </div>
+          {originalPost.caption && (
+            <p className="px-3 pb-2 text-sm text-gray-700 whitespace-pre-wrap">{originalPost.caption}</p>
+          )}
+          <PostMediaGallery media={originalPost.media} type={originalPost.type} />
+        </div>
+      )}
+
       {/* Engagement bar */}
       <div className="px-4 py-3 flex items-center gap-4 border-t">
         <button
@@ -132,8 +165,18 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
           <MessageCircle size={18} />
           <span>{post.comments_count ?? post.commentsCount ?? 0}</span>
         </Link>
-        <button className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-brand-500">
+        <button
+          onClick={() => setShowShare(true)}
+          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-brand-500"
+        >
           <Share2 size={18} />
+        </button>
+        <button
+          onClick={() => setShowRepost(true)}
+          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-green-600"
+        >
+          <Repeat2 size={18} />
+          <span>{post.reposts_count ?? post.repostsCount ?? 0}</span>
         </button>
         <button
           onClick={handleSave}
@@ -142,6 +185,9 @@ export default function PostCard({ post }: Readonly<PostCardProps>) {
           <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />
         </button>
       </div>
+
+      {showShare && <ShareModal postId={post.id} onClose={() => setShowShare(false)} />}
+      {showRepost && <RepostModal post={originalPost ?? post} onClose={() => setShowRepost(false)} />}
     </div>
   );
 }

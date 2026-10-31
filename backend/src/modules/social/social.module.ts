@@ -8,6 +8,7 @@ import { Post } from '../../database/entities/post.entity';
 import { User } from '../../database/entities/user.entity';
 import { AuditModule } from '../../common/audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
+import { MessagingModule } from '../messaging/messaging.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { AuthModule } from '../auth/auth.module';
     BullModule.registerQueue({ name: 'notifications' }),
     AuditModule,
     AuthModule,
+    MessagingModule,
   ],
   controllers: [SocialController],
   providers: [SocialService],

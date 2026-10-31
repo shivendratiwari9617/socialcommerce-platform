@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, ConflictException, ForbiddenException, Logger,
+  Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -9,8 +9,11 @@ import { Queue } from 'bullmq';
 import { Follow, Connection, Like, Comment, Save, Share } from '../../database/entities/social.entity';
 import { Post } from '../../database/entities/post.entity';
 import { User } from '../../database/entities/user.entity';
+import { MessageType } from '../../database/entities/messaging.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
+import { MessagingService } from '../messaging/messaging.service';
+import { MessagingGateway } from '../messaging/messaging.gateway';
 
 @Injectable()
 export class SocialService {
@@ -28,6 +31,8 @@ export class SocialService {
     @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
     private readonly dataSource: DataSource,
+    private readonly messagingService: MessagingService,
+    private readonly messagingGateway: MessagingGateway,
   ) {}
 
   // ── Follow / Unfollow ─────────────────────────────────────────────
@@ -306,14 +311,32 @@ export class SocialService {
   // ── Saves ─────────────────────────────────────────────────────────
 
   async savePost(userId: string, postId: string, ipAddress: string) {
-    const existing = await this.saveRepo.findOne({ where: { userId, postId } });
-    if (existing) throw new ConflictException('Already saved');
+    const existing = await this.saveRepo.findOne({ where: { userId, postId }, withDeleted: true });
+    if (existing && !existing.deletedAt) throw new ConflictException('Already saved');
 
     return this.dataSource.transaction(async (manager) => {
-      await manager.save(Save, manager.create(Save, { userId, postId, createdBy: userId }));
+      if (existing) {
+        await manager.update(Save, { id: existing.id }, { deletedAt: null, updatedBy: userId } as any);
+      } else {
+        await manager.save(Save, manager.create(Save, { userId, postId, createdBy: userId }));
+      }
       await manager.increment(Post, { id: postId }, 'savesCount', 1);
       await this.audit.log({ actorId: userId, action: 'SAVE_POST', entityType: 'Post', entityId: postId, ipAddress, manager });
       return { saved: true };
+    });
+  }
+
+  async unsavePost(userId: string, postId: string, ipAddress: string) {
+    const existing = await this.saveRepo.findOne({ where: { userId, postId } });
+    if (!existing) throw new NotFoundException('Not saved');
+
+    return this.dataSource.transaction(async (manager) => {
+      // Hard delete — a soft-delete would leave the unique(user_id, post_id)
+      // constraint blocking re-saves after unsaving.
+      await manager.delete(Save, { userId, postId });
+      await manager.decrement(Post, { id: postId }, 'savesCount', 1);
+      await this.audit.log({ actorId: userId, action: 'UNSAVE_POST', entityType: 'Post', entityId: postId, ipAddress, manager });
+      return { saved: false };
     });
   }
 
@@ -327,5 +350,57 @@ export class SocialService {
       order: { createdAt: 'DESC' },
     });
     return paginate(items.map(s => s.post), total, page, limit);
+  }
+
+  // ── Shares ──────────────────────────────────────────────────
+  // Sharing sends the post as a DM to chosen recipients — restricted to people
+  // the sharer follows or is followed by, i.e. their existing social graph.
+
+  async sharePost(userId: string, postId: string, recipientIds: string[], message: string | null, ipAddress: string) {
+    const post = await this.postRepo.findOne({ where: { id: postId } });
+    if (!post) throw new NotFoundException('Post not found');
+
+    const uniqueRecipientIds = [...new Set(recipientIds)].filter((id) => id !== userId);
+    if (uniqueRecipientIds.length === 0) throw new BadRequestException('Select at least one recipient');
+
+    const [followers, following] = await Promise.all([
+      this.followRepo.find({ where: { followingId: userId, isAccepted: true }, select: ['followerId'] }),
+      this.followRepo.find({ where: { followerId: userId, isAccepted: true }, select: ['followingId'] }),
+    ]);
+    const connectedIds = new Set([
+      ...followers.map((f) => f.followerId),
+      ...following.map((f) => f.followingId),
+    ]);
+    const validRecipientIds = uniqueRecipientIds.filter((id) => connectedIds.has(id));
+    if (validRecipientIds.length === 0) {
+      throw new ForbiddenException('You can only share posts with people you follow or who follow you');
+    }
+
+    const messages: any[] = [];
+    for (const recipientId of validRecipientIds) {
+      const conversation = await this.messagingService.getOrCreateDirectConversation(userId, recipientId);
+      const content = message?.trim() || 'Shared a post';
+      const sentMessage = await this.messagingService.sendMessage(
+        conversation.id, userId, content, MessageType.POST_SHARE, ipAddress, undefined, postId,
+      );
+      this.messagingGateway.server.to(`conversation:${conversation.id}`).emit('new_message', sentMessage);
+      messages.push(sentMessage);
+
+      await this.shareRepo.save(this.shareRepo.create({
+        userId, postId, shareType: 'direct', createdBy: userId,
+      }));
+    }
+
+    await this.postRepo.increment({ id: postId }, 'sharesCount', validRecipientIds.length);
+    await this.audit.log({
+      actorId: userId, action: 'SHARE_POST', entityType: 'Post', entityId: postId,
+      afterState: { recipientIds: validRecipientIds }, ipAddress,
+    });
+
+    if (post.userId !== userId) {
+      await this.notifQueue.add('post_share', { actorId: userId, recipientId: post.userId, postId });
+    }
+
+    return { shared: true, count: validRecipientIds.length, messages };
   }
 }

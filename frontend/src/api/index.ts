@@ -73,6 +73,7 @@ export const postsApi = {
   getByUser: (userId: string, params?: any) => api.get(`/posts/user/${userId}`, { params }),
   delete: (id: string) => api.delete(`/posts/${id}`),
   getMedia: (id: string) => api.get(`/posts/${id}/media`),
+  repost: (id: string, caption?: string) => api.post(`/posts/${id}/repost`, { caption }),
 };
 
 // ── Feed ──────────────────────────────────────────────────────────────
@@ -100,7 +101,10 @@ export const socialApi = {
   getComments: (postId: string, params?: any) => api.get(`/social/comments/${postId}`, { params }),
   getReplies: (commentId: string, params?: any) => api.get(`/social/comments/${commentId}/replies`, { params }),
   savePost: (postId: string) => api.post(`/social/save/${postId}`),
+  unsavePost: (postId: string) => api.delete(`/social/save/${postId}`),
   getSaved: (params?: any) => api.get('/social/saved', { params }),
+  sharePost: (postId: string, recipientIds: string[], message?: string) =>
+    api.post(`/social/share/${postId}`, { recipientIds, message }),
 };
 
 // ── Stories ───────────────────────────────────────────────────────────

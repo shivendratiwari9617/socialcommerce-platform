@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import { Repository, DataSource, In } from 'typeorm';
 import { Conversation, ConversationParticipant, Message, ConversationType, Call, CallType, CallStatus } from '../../database/entities/messaging.entity';
 import { Story } from '../../database/entities/story.entity';
+import { Post, PostMedia } from '../../database/entities/post.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
 
@@ -18,6 +19,8 @@ export class MessagingService {
     @InjectRepository(Message) private readonly messageRepo: Repository<Message>,
     @InjectRepository(Call) private readonly callRepo: Repository<Call>,
     @InjectRepository(Story) private readonly storyRepo: Repository<Story>,
+    @InjectRepository(Post) private readonly postRepo: Repository<Post>,
+    @InjectRepository(PostMedia) private readonly postMediaRepo: Repository<PostMedia>,
     @InjectQueue('notifications') private readonly notifQueue: Queue,
     private readonly audit: AuditService,
     private readonly dataSource: DataSource,
@@ -45,6 +48,35 @@ export class MessagingService {
             isExpired: story.isExpired,
           }
         : null; // story was hard-deleted or never existed
+    }
+  }
+
+  /** Tags post-share messages with a light preview of the shared post, so chat UI can render an embedded card */
+  private async attachPostPreviews(messages: Message[]): Promise<void> {
+    const postIds = [...new Set(messages.map((m) => m.sharedPostId).filter((id): id is string => !!id))];
+    if (postIds.length === 0) return;
+
+    const posts = await this.postRepo.find({ where: { id: In(postIds) }, relations: ['user'], withDeleted: true });
+    const media = await this.postMediaRepo.find({ where: { postId: In(postIds) }, order: { sortOrder: 'ASC' } });
+    const firstMediaByPost = new Map<string, PostMedia>();
+    for (const m of media) if (!firstMediaByPost.has(m.postId)) firstMediaByPost.set(m.postId, m);
+    const postMap = new Map(posts.map((p) => [p.id, p]));
+
+    for (const message of messages) {
+      if (!message.sharedPostId) continue;
+      const post = postMap.get(message.sharedPostId);
+      const firstMedia = firstMediaByPost.get(message.sharedPostId);
+      (message as any).sharedPost = post
+        ? {
+            id: post.id,
+            userId: post.userId,
+            username: post.user?.username,
+            displayName: post.user?.displayName,
+            caption: post.caption,
+            thumbnailUrl: firstMedia?.thumbnailUrl || firstMedia?.mediaUrl || null,
+            isDeleted: !!post.deletedAt,
+          }
+        : null;
     }
   }
 
@@ -87,6 +119,7 @@ export class MessagingService {
     type = 'text',
     ipAddress = '',
     storyId?: string,
+    sharedPostId?: string,
   ): Promise<Message> {
     const participant = await this.participantRepo.findOne({ where: { conversationId, userId: senderId } });
     if (!participant) throw new ForbiddenException('Not a participant in this conversation');
@@ -98,6 +131,7 @@ export class MessagingService {
         content,
         type: type as any,
         storyId: storyId ?? null,
+        sharedPostId: sharedPostId ?? null,
         readBy: [senderId],
         createdBy: senderId,
       });
@@ -116,6 +150,7 @@ export class MessagingService {
       });
 
       if (message.storyId) await this.attachStoryPreviews([message]);
+      if (message.sharedPostId) await this.attachPostPreviews([message]);
       return message;
     });
   }
@@ -133,6 +168,7 @@ export class MessagingService {
       take: limit,
     });
     await this.attachStoryPreviews(items);
+    await this.attachPostPreviews(items);
     return paginate(items.reverse(), total, page, limit);
   }
 

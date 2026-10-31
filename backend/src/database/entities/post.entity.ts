@@ -55,6 +55,9 @@ export class Post extends BaseEntity {
   @Column({ type: 'integer', name: 'views_count', default: 0 })
   viewsCount: number;
 
+  @Column({ type: 'integer', name: 'reposts_count', default: 0 })
+  repostsCount: number;
+
   // Ranked feed score (updated by background worker)
   @Column({ type: 'float', name: 'feed_score', default: 0 })
   feedScore: number;
@@ -68,6 +71,15 @@ export class Post extends BaseEntity {
   // Linked product/service (commerce layer — optional)
   @Column({ type: 'uuid', name: 'product_id', nullable: true })
   productId: string | null;
+
+  // Set when this post is a repost/quote of another post — repost itself is a
+  // normal, globally-visible post so it flows through the feed like any other.
+  @Column({ type: 'uuid', name: 'original_post_id', nullable: true })
+  originalPostId: string | null;
+
+  @ManyToOne(() => Post, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'original_post_id' })
+  originalPost: Post | null;
 
   @OneToMany(() => PostMedia, (media) => media.post)
   media: PostMedia[];
