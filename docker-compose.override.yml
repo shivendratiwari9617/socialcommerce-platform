@@ -1,0 +1,41 @@
+# ===================================================
+# Docker Compose override for local development
+# Enables hot-reload for frontend and backend
+# Usage: docker compose up  (automatically merged)
+# ===================================================
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"    # direct access for convenience
+    volumes:
+      - ./frontend/src:/app/src:cached
+      - ./frontend/public:/app/public:cached
+    environment:
+      - NODE_ENV=development
+      # relative paths so they resolve against whatever host/IP the browser used to load the page
+      - VITE_API_URL=/api
+      - VITE_WS_URL=/ws
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./backend/src:/app/src:cached
+    environment:
+      - NODE_ENV=development
+    command: ["npm", "run", "start:dev"]
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./backend/src:/app/src:cached
+    environment:
+      - NODE_ENV=development
+    command: ["npm", "run", "worker:dev"]

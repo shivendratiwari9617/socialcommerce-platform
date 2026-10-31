@@ -1,0 +1,171 @@
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
+  BarChart2, LogOut, Menu, X, PlusSquare, BookOpen, Settings,
+} from 'lucide-react';
+import { useAuthStore } from '../../store/auth.store';
+import { authApi } from '../../api';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+
+const navItems = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/discover', icon: Compass, label: 'Discover' },
+  { to: '/search', icon: Search, label: 'Search' },
+  { to: '/stories', icon: BookOpen, label: 'Stories' },
+  { to: '/communications', icon: MessageCircle, label: 'Communications' },
+  { to: '/notifications', icon: Bell, label: 'Notifications' },
+  { to: '/orders', icon: ShoppingBag, label: 'Orders' },
+  { to: '/analytics', icon: BarChart2, label: 'Analytics' },
+];
+
+// Coming-soon roadmap items with feature flags
+const comingSoonItems = [
+  { label: 'Marketplace Commission', phase: 'Phase 2', featureFlag: 'VITE_FEATURE_MARKETPLACE' },
+  { label: 'Pro Tier', phase: 'Phase 3', featureFlag: 'VITE_FEATURE_PRO_TIER' },
+  { label: 'Ad Manager', phase: 'Phase 4', featureFlag: 'VITE_FEATURE_AD_MANAGER' },
+  { label: 'Trend Insights', phase: 'Phase 5', featureFlag: 'VITE_FEATURE_TREND_INSIGHTS' },
+];
+
+export default function MainLayout() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+    } catch { /* ignore */ }
+    logout();
+    navigate('/login');
+    toast.success('Logged out');
+  };
+
+  return (
+    <div className="min-h-screen flex">
+      {/* Sidebar */}
+      <aside className={`
+        fixed inset-y-0 left-0 z-50 w-64 bg-white border-r flex flex-col
+        transform transition-transform duration-200
+        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+        lg:translate-x-0 lg:static lg:flex
+      `}>
+        {/* Logo */}
+        <div className="p-6 border-b">
+          <Link to="/" className="text-2xl font-bold text-brand-600">
+            SocialCommerce
+          </Link>
+          <p className="text-xs text-gray-500 mt-1">Connect • Create • Earn</p>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+          {navItems.map(({ to, icon: Icon, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+                ${location.pathname === to
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-gray-700 hover:bg-gray-50'}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <Icon size={18} />
+              {label}
+            </Link>
+          ))}
+
+          {user?.profileType === 'business' && (
+            <Link
+              to="/admin/moderation"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <ShoppingBag size={18} />
+              Moderation Queue
+            </Link>
+          )}
+
+          {/* Coming soon items */}
+          <div className="pt-4">
+            <p className="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+              Roadmap
+            </p>
+            {comingSoonItems.map((item) => {
+              const enabled = import.meta.env[item.featureFlag] === 'true';
+              return enabled ? null : (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-gray-400 cursor-not-allowed"
+                >
+                  <span>{item.label}</span>
+                  <span className="coming-soon-badge">{item.phase}</span>
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* User section */}
+        <div className="p-4 border-t">
+          {user && (
+            <div className="flex items-center gap-3 mb-3">
+              <Link
+                to={`/profile/${user.username}`}
+                className="flex items-center gap-3 flex-1 min-w-0"
+                onClick={() => setSidebarOpen(false)}
+              >
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center">
+                    <User size={16} className="text-brand-600" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">{user.displayName}</p>
+                  <p className="text-xs text-gray-500 truncate">@{user.username}</p>
+                </div>
+              </Link>
+              <Link
+                to="/settings"
+                className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Settings"
+              >
+                <Settings size={18} />
+              </Link>
+            </div>
+          )}
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Mobile header */}
+        <header className="lg:hidden sticky top-0 z-30 bg-white border-b px-4 h-14 flex items-center gap-3">
+          <button onClick={() => setSidebarOpen(true)}>
+            <Menu size={20} />
+          </button>
+          <span className="font-bold text-brand-600 text-lg">SocialCommerce</span>
+        </header>
+
+        <main className="flex-1 overflow-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
