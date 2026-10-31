@@ -22,6 +22,8 @@ import SearchPage from './pages/SearchPage';
 import NotificationsPage from './pages/NotificationsPage';
 import BusinessProfilePage from './pages/business/BusinessProfilePage';
 import StorefrontPage from './pages/business/StorefrontPage';
+import BusinessSetupPage from './pages/business/BusinessSetupPage';
+import SellerDashboardPage from './pages/business/SellerDashboardPage';
 import CheckoutPage from './pages/commerce/CheckoutPage';
 import OrdersPage from './pages/commerce/OrdersPage';
 import AnalyticsDashboardPage from './pages/analytics/AnalyticsDashboardPage';
@@ -60,6 +62,8 @@ export default function App() {
         <Route path="/communications/:conversationId" element={<MessagingPage />} />
         <Route path="/profile/:username" element={<ProfilePage />} />
         <Route path="/posts/:id" element={<PostPage />} />
+        <Route path="/business/setup" element={<BusinessSetupPage />} />
+        <Route path="/seller" element={<SellerDashboardPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/storefront/:bizId" element={<StorefrontPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

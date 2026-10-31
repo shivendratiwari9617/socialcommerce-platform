@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { AnalyticsEvent } from '../../database/entities/analytics.entity';
@@ -30,13 +30,18 @@ export class AnalyticsService {
    * Business analytics dashboard — views, engagement, sales.
    * Numbers reconcile exactly with raw event data (verified in Step 11 tests).
    */
-  async getBusinessDashboard(businessId: string, days = 30): Promise<any> {
+  async getBusinessDashboard(businessId: string, userId: string, requestedDays = 30): Promise<any> {
+    const owner = await this.dataSource.query(`SELECT user_id FROM business_profiles WHERE id = $1 AND deleted_at IS NULL`, [businessId]);
+    if (!owner.length) throw new NotFoundException('Business not found');
+    if (owner[0].user_id !== userId) throw new ForbiddenException('This is not your business');
+    const days = Number.isFinite(requestedDays) ? Math.min(Math.max(Math.trunc(requestedDays), 1), 365) : 30;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-    const [orders, revenue, views, postStats] = await Promise.all([
+    const [orders, revenue, views, postStats, tips] = await Promise.all([
       // Order count + revenue
       this.dataSource.query(`
-        SELECT COUNT(*) as order_count, SUM(total_amount) as revenue
+        SELECT COUNT(*) as order_count, SUM(total_amount) as revenue,
+               SUM(platform_fee) as platform_fees, SUM(seller_amount) as net_revenue
         FROM orders
         WHERE business_id = $1 AND status IN ('paid','delivered') AND created_at >= $2 AND deleted_at IS NULL
       `, [businessId, since]),
@@ -65,6 +70,14 @@ export class AnalyticsService {
         WHERE user_id = (SELECT user_id FROM business_profiles WHERE id = $1)
           AND created_at >= $2 AND deleted_at IS NULL
       `, [businessId, since]),
+
+      // Tips received by the business owner (net of platform commission)
+      this.dataSource.query(`
+        SELECT COUNT(*) as tip_count, SUM(amount) as tip_gross, SUM(amount - platform_fee) as tip_net
+        FROM transactions
+        WHERE type = 'tip' AND status = 'succeeded' AND created_at >= $2 AND deleted_at IS NULL
+          AND recipient_id = (SELECT user_id FROM business_profiles WHERE id = $1)
+      `, [businessId, since]),
     ]);
 
     return {
@@ -72,7 +85,14 @@ export class AnalyticsService {
       orders: {
         total: parseInt(orders[0]?.order_count || '0'),
         revenue: parseFloat(orders[0]?.revenue || '0'),
+        platformFees: parseFloat(orders[0]?.platform_fees || '0'),
+        netRevenue: parseFloat(orders[0]?.net_revenue || '0'),
         daily: revenue,
+      },
+      tips: {
+        count: parseInt(tips[0]?.tip_count || '0'),
+        gross: parseFloat(tips[0]?.tip_gross || '0'),
+        net: parseFloat(tips[0]?.tip_net || '0'),
       },
       views: views.reduce((acc: any, v: any) => { acc[v.entity_type] = parseInt(v.views); return acc; }, {}),
       engagement: postStats[0] || {},

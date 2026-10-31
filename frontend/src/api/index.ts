@@ -160,13 +160,22 @@ export const businessApi = {
   updateProfile: (id: string, data: any) => api.patch(`/business/profile/${id}`, data),
   createProduct: (bizId: string, data: FormData) => api.post(`/business/profile/${bizId}/products`, data, { headers: { 'Content-Type': undefined } }),
   getProducts: (bizId: string, params?: any) => api.get(`/business/profile/${bizId}/products`, { params }),
+  getProductsForOwner: (bizId: string, params?: any) => api.get(`/business/profile/${bizId}/products/manage`, { params }),
+  updateProduct: (id: string, data: any) => api.patch(`/business/products/${id}`, data),
+  archiveProduct: (id: string) => api.delete(`/business/products/${id}`),
   getProduct: (id: string) => api.get(`/business/products/${id}`),
 };
 
 // ── Commerce ──────────────────────────────────────────────────────────
 export const commerceApi = {
+  getConfig: () => api.get('/commerce/config'),
   createOrder: (data: any) => api.post('/commerce/orders', data),
-  confirmOrder: (id: string, paymentIntentId: string) => api.post(`/commerce/orders/${id}/confirm`, { paymentIntentId }),
+  confirmOrder: (id: string) => api.post(`/commerce/orders/${id}/confirm`),
+  getOrder: (id: string) => api.get(`/commerce/orders/${id}`),
+  getBusinessOrders: (bizId: string, params?: any) => api.get(`/commerce/orders/business/${bizId}`, { params }),
+  updateOrderStatus: (id: string, status: string) => api.patch(`/commerce/orders/${id}/status`, { status }),
+  getBusinessBookings: (bizId: string, params?: any) => api.get(`/commerce/bookings/business/${bizId}`, { params }),
+  updateBookingStatus: (id: string, status: string) => api.patch(`/commerce/bookings/${id}/status`, { status }),
   getMyOrders: (params?: any) => api.get('/commerce/orders/me', { params }),
   createBooking: (data: any) => api.post('/commerce/bookings', data),
   getMyBookings: (params?: any) => api.get('/commerce/bookings/me', { params }),

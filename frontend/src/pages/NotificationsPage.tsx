@@ -23,6 +23,7 @@ export default function NotificationsPage() {
   const targetFor = (n: any): string | null => {
     if (n.entityType === 'Post' && n.entityId) return `/posts/${n.entityId}`;
     if (n.entityType === 'Order') return '/orders';
+    if (n.entityType === 'Booking') return '/orders?tab=bookings';
     if (n.entityType === 'Story') return '/stories';
     return null;
   };
@@ -99,10 +100,8 @@ export default function NotificationsPage() {
                   <Link to={`/profile/${n.actor.username}`} className="font-semibold hover:underline">
                     {n.actor.displayName}
                   </Link>
-                ) : (
-                  <span className="font-semibold">Someone</span>
-                )}{' '}
-                {n.message}
+                ) : null}{n.actor?.username ? ' ' : ''}
+                {n.actor?.username ? n.message : n.message.charAt(0).toUpperCase() + n.message.slice(1)}
               </p>
               <p className="text-xs text-gray-400 mt-0.5">
                 {n.createdAt ? formatDistanceToNow(new Date(n.createdAt), { addSuffix: true }) : ''}

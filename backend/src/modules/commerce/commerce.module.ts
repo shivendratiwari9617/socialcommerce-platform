@@ -3,13 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { CommerceController } from './commerce.controller';
 import { CommerceService } from './commerce.service';
-import { Order, Booking, Transaction, Product } from '../../database/entities/commerce.entity';
+import { Order, Booking, Transaction, Product, BusinessProfile } from '../../database/entities/commerce.entity';
+import { User } from '../../database/entities/user.entity';
 import { AuditModule } from '../../common/audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, Booking, Transaction, Product]),
+    TypeOrmModule.forFeature([Order, Booking, Transaction, Product, BusinessProfile, User]),
     BullModule.registerQueue({ name: 'notifications' }),
     AuditModule,
     AuthModule,

@@ -20,7 +20,7 @@
 | Phase | Theme | Revenue source | Status |
 |-------|-------|----------------|--------|
 | 1 | Social core + storefront basics | Business tool subscriptions | ✅ **Passed local gate (2026-11-01):** 77/77 API checks plus browser checks. Remaining Phase 1 rows marked ⬜ are backlog items (group chat, carousels, polls, 2FA, etc.), not blockers for Phase 2 |
-| 2 | Transactions | Marketplace commission | 🟡 Backend done. Checkout, booking and seller UIs plus real payments remain |
+| 2 | Transactions | Marketplace commission | ✅ **Passed local gate (2026-11-01):** 83/83 API checks plus a full buy, sell, ship and book run in the browser (test-mode payments). Not done: Stripe.js card form, payouts, webhooks (need a Stripe account), plus backlog rows (variants, shipping rates, reviews, disputes) |
 | 3 | Power-user tier | Freemium subscriptions | ⬜ Not started |
 | 4 | Scale-dependent monetisation | Advertising | ⬜ Not started |
 | 5 | Data and insights | B2B reports | ⬜ Not started |
@@ -125,14 +125,17 @@ These block meaningful testing, so fix them first.
 
 | Scenario | Result |
 |----------|--------|
-| Create a product and a bookable service (API today, no seller UI yet) | ⬜ |
-| Create an order and confirm payment, check status and history | ⬜ |
-| Platform fee and seller share are correct on orders (5% default) | ⬜ |
-| Booking creation and fee calculation | ⬜ |
+| Create a product and a bookable service (API today, no seller UI yet) | ✅ API (13 checks) and UI (seller dashboard add product and service) |
+| Create an order and confirm payment, check status and history | ✅ API and UI: cart, checkout, test-mode payment, order history with store link |
+| Platform fee and seller share are correct on orders (5% default) | ✅ API and UI (40.00 order: fee 2.00, seller 38.00; dashboard fees 5.25 on 105.00) |
+| Booking creation and fee calculation | ✅ API and UI (request, confirm, complete, cancel; 2.50 fee on 50.00) |
 | Tip: create and confirm via API | ✅ API tested 2026-11-01 (fee 0.50 on 10.00, wrong-user 403, double confirm 400, self-tip 400, over limit 400, recipient notified) |
-| Tip through the profile Tip button | ⬜ |
-| Analytics dashboard shows orders, revenue, fees, net revenue, tips | ⬜ |
+| Tip through the profile Tip button | ⬜ UI not yet exercised in the browser (API tested) |
+| Analytics dashboard shows orders, revenue, fees, net revenue, tips | ✅ UI: orders, revenue, platform fees, net revenue shown; owner-only access tested |
 | Changing `PLATFORM_COMMISSION_RATE` changes new orders only | ⬜ |
+| Stock: oversell blocked, sell-out flips to out of stock, refund restores it | ✅ API |
+| Seller fulfilment (process, ship, deliver) and cancel with refund | ✅ API and UI |
+| Authorisation: only the owner can manage products, orders, bookings and the dashboard | ✅ API |
 
 ### A.6 Cross-cutting checks
 
@@ -164,8 +167,8 @@ These block meaningful testing, so fix them first.
 |---|----------|-------------|----------|--------|
 | 1 | A.0 | Worker container reports unhealthy | Medium | ✅ Fixed (healthcheck) |
 | 2 | A.0 | nginx returns 502 after backend restart | Low (dev only) | ✅ Fixed (dynamic DNS) |
-| 3 | A.5 | Order prices are taken from the client request instead of the product table | High | Open |
-| 4 | A.5 | Confirm-order and confirm-tip endpoints trust the client instead of verifying with Stripe | High | Open, fix with webhooks |
+| 3 | A.5 | Order prices are taken from the client request instead of the product table | High | ✅ Fixed, tested with a tampered price |
+| 4 | A.5 | Confirm-order and confirm-tip endpoints trust the client instead of verifying with Stripe | High | ✅ Fixed: only the buyer can confirm, and `PAYMENTS_MODE=stripe` verifies the PaymentIntent with Stripe (not testable without Stripe keys) |
 | 5 | 1.3 | Home feed shows all public posts, not just followed accounts | Medium | ✅ Fixed |
 | 6 | A.4 | Notification relay would crash in the worker process (no socket server) and lacked the actor's name | High | ✅ Fixed (Redis pub/sub relay, whitelisted actor fields) |
 | 7 | 1.8 | Any logged-in user could read and resolve the moderation queue | High | ✅ Fixed (role guard: admin, moderator) |
@@ -176,15 +179,22 @@ These block meaningful testing, so fix them first.
 | 12 | 1.1 | Google sign-in redirect broke when `FRONTEND_URL` lists several origins | Medium | ✅ Fixed (untested against Google) |
 | 13 | A.0 | Redis used `allkeys-lru`, which can evict queued jobs | Medium | ✅ Fixed (`noeviction`) |
 | 14 | A.0 | File edits were not picked up on the Windows bind mount | Low (dev only) | ✅ Fixed (polling) |
+| 15 | 2 | Any logged-in user could read any business's orders (`/commerce/orders/business/:id`) | High | ✅ Fixed (owner only) |
+| 16 | 2 | Any logged-in user could read any business's analytics dashboard | High | ✅ Fixed (owner only) |
+| 17 | 2 | Storefront page never loaded: route used `:id`, page read `bizId`, and it read snake_case fields the API does not return | High | ✅ Fixed |
+| 18 | 2 | Creating a second business profile for the same user returned 500 | Medium | ✅ Fixed (409) and request validation added |
+| 19 | 2 | Order and booking lists showed no business, product or buyer names | Medium | ✅ Fixed |
+| 20 | 2 | Notifications without an actor were prefixed with "Someone" | Low | ✅ Fixed |
+| 21 | 2 | Analytics page was locked to "business" profile type even for users who own a store | Low | ✅ Fixed |
 
-### A.9 Features still missing that block local testing
+### A.9 Features that blocked local testing
 
-You cannot test these journeys end to end until the UI exists:
+All four are now built and tested (see Phase 2):
 
-1. Seller product and service management UI.
-2. Checkout UI (cart, Stripe.js card form in test mode).
-3. Booking UI.
-4. Seller order management and customer order tracking.
+1. ✅ Seller product and service management UI.
+2. 🟡 Checkout UI: cart, address and test-mode payment done. The Stripe.js card form still needs a Stripe account.
+3. ✅ Booking UI.
+4. ✅ Seller order management and customer order tracking.
 
 ---
 
@@ -353,8 +363,8 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 |---------|--------|-------|
 | Business profile (name, category, logo, banner, address) | ✅ | |
 | Product / service catalogue (backend) | ✅ | Create and list products |
-| Storefront page | 🟡 | Page exists. Product management UI is missing |
-| Product create / edit / delete UI for sellers | ⬜ | **Blocks Phase 2 checkout** |
+| Storefront page | ✅ | Products and services, sold-out and low-stock labels, add to cart, book now, owner link to manage store |
+| Product create / edit / delete UI for sellers | ✅ | Seller dashboard: add with images, edit price, stock and status, archive. Images cannot be changed after creation yet |
 | Verified badge | 🟡 | `isVerified` flag only, no verification process |
 | Subscription billing for business tools | ⬜ | `isSubscriptionActive` column only, nothing charges for it |
 | Analytics dashboard (orders, revenue, views, engagement) | ✅ | |
@@ -396,17 +406,17 @@ Nothing here should be built yet. It is listed so Stage A code does not make it 
 | Tipping with notification | ✅ | $1 to $500, tested end to end |
 | Booking creation and "my bookings" (backend) | ✅ | |
 | Transaction history (backend) | ✅ | |
-| **Checkout UI** (cart, address, card form with Stripe.js) | ⬜ | Current page is a stub |
+| **Checkout UI** (cart, address, card form with Stripe.js) | 🟡 | Cart, address form and test-mode payment done. The Stripe.js card form is not built, so `PAYMENTS_MODE=stripe` is blocked in the UI |
 | Cart and "buy" button on products and posts | ⬜ | Core of "every post is transactable" |
-| Server-side price lookup (never trust client prices) | ⬜ | **Security fix, do before real payments** |
-| Stripe webhooks for payment confirmation | ⬜ | Confirm endpoint is client-driven today |
-| Booking UI (calendar, slots, confirm / cancel) | ⬜ | |
-| Seller order management (fulfil, ship, cancel, refund) | ⬜ | |
-| Customer order tracking and cancel | ⬜ | |
+| Server-side price lookup (never trust client prices) | ✅ | Prices, names, availability and stock always come from the catalogue |
+| Stripe webhooks for payment confirmation | 🔒 | Not built. In `stripe` mode the confirm endpoint now verifies the PaymentIntent with Stripe, so webhooks are an extra. Needs a Stripe account to test |
+| Booking UI (calendar, slots, confirm / cancel) | 🟡 | Request with date and time, seller confirm, complete, no-show, cancel, customer cancel. No slot or availability calendar, no online payment for bookings |
+| Seller order management (fulfil, ship, cancel, refund) | ✅ | Dashboard with allowed next steps per status |
+| Customer order tracking and cancel | ✅ | Orders page with status, cancel before processing |
 | Real seller payouts (Stripe Connect onboarding) | 🔒 | Needs Stripe account and KYC |
 | Live Stripe keys | 🔒 | Currently a placeholder key |
-| Refunds and disputes | ⬜ | `refund` transaction type exists |
-| Inventory and stock decrement | ⬜ | `stockQuantity` column exists |
+| Refunds and disputes | 🟡 | Refund on cancel (records a refund transaction, cancels the seller payout, restores stock, calls Stripe in stripe mode). No dispute workflow |
+| Inventory and stock decrement | ✅ | Atomic decrement at payment, restored on refund, auto out-of-stock |
 | Tax and shipping calculation | ⬜ | |
 | Invoices and receipts (PDF, email) | ⬜ | |
 | Digital product delivery (secure download links) | ⬜ | |
@@ -521,7 +531,7 @@ These go beyond the original five phases. They are the "new advanced features" i
 |---|---|
 | Password hashing, JWT, refresh tokens, global validation pipe | ✅ |
 | Audit log for every write, soft deletes, optimistic locking | ✅ |
-| Server-side price lookup on orders | ⬜ |
+| Server-side price lookup on orders | ✅ |
 | Stripe webhook signature verification | ⬜ |
 | Confirm-order endpoint should verify the PaymentIntent with Stripe | ⬜ |
 | Secrets out of repo (`.env`, credentials in notes), rotate anything exposed | 🟡 |

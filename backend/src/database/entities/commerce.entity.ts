@@ -196,6 +196,12 @@ export class Booking extends BaseEntity {
 
   @Column({ type: 'varchar', length: 255, name: 'payment_intent_id', nullable: true })
   paymentIntentId: string | null;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'platform_fee', default: 0 })
+  platformFee: number;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'seller_amount', default: 0 })
+  sellerAmount: number;
 }
 
 export enum OrderStatus {
@@ -236,6 +242,13 @@ export class Order extends BaseEntity {
   @Column({ type: 'decimal', precision: 12, scale: 2, name: 'total_amount' })
   totalAmount: number;
 
+  // Marketplace commission kept by the platform; sellerAmount = totalAmount - platformFee
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'platform_fee', default: 0 })
+  platformFee: number;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'seller_amount', default: 0 })
+  sellerAmount: number;
+
   @Column({ type: 'varchar', length: 8, default: 'USD' })
   currency: string;
 
@@ -275,6 +288,13 @@ export class Transaction extends BaseEntity {
 
   @Column({ type: 'uuid', name: 'booking_id', nullable: true })
   bookingId: string | null;
+
+  // Set for tips: the user receiving the tip (userId is the tipper)
+  @Column({ type: 'uuid', name: 'recipient_id', nullable: true })
+  recipientId: string | null;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, name: 'platform_fee', default: 0 })
+  platformFee: number;
 
   @Column({ type: 'enum', enum: TransactionType })
   type: TransactionType;

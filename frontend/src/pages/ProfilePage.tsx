@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { usersApi, feedApi, socialApi } from '../api';
 import { useAuthStore } from '../store/auth.store';
-import { MapPin, Link as LinkIcon, Calendar, Lock, Loader2, Settings, UserCheck, UserPlus, Clock } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, Lock, Loader2, Settings, UserCheck, UserPlus, Clock, Heart } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import FollowListModal from '../components/profile/FollowListModal';
 import PostListModal from '../components/profile/PostListModal';
+import TipModal from '../components/profile/TipModal';
 
 function ConnectionAction({ userData, onRequest }: Readonly<{ userData: any; onRequest: () => void }>) {
   if (userData.connectionStatus === 'connected') {
@@ -71,6 +72,7 @@ export default function ProfilePage() {
   const qc = useQueryClient();
   const [followListMode, setFollowListMode] = useState<'followers' | 'following' | null>(null);
   const [showPostList, setShowPostList] = useState(false);
+  const [showTip, setShowTip] = useState(false);
 
   const { data: userData, isLoading } = useQuery({
     queryKey: ['user', 'username', username],
@@ -175,6 +177,11 @@ export default function ProfilePage() {
           <div className="flex-1 pb-1 flex items-center gap-2 flex-wrap">
             {followAction}
             {connectionAction}
+            {!isOwnProfile && (
+              <button onClick={() => setShowTip(true)} className="btn-secondary inline-flex items-center gap-1">
+                <Heart size={14} /> Tip
+              </button>
+            )}
           </div>
         </div>
 
@@ -224,6 +231,9 @@ export default function ProfilePage() {
         <FollowListModal userId={userData.id} mode={followListMode} onClose={() => setFollowListMode(null)} />
       )}
       {showPostList && <PostListModal userId={userData.id} onClose={() => setShowPostList(false)} />}
+      {showTip && (
+        <TipModal recipientId={userData.id} recipientName={userData.displayName || userData.username} onClose={() => setShowTip(false)} />
+      )}
     </div>
   );
 }

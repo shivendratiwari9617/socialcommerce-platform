@@ -84,10 +84,22 @@ export class NotificationsProcessor extends WorkerHost {
         case 'order_update':
           await this.notifService.create({
             recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
             type: NotificationType.ORDER_UPDATE,
             message: job.data.message,
             entityType: 'Order',
             entityId: job.data.orderId,
+          });
+          break;
+
+        case 'booking_update':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.BOOKING_UPDATE,
+            message: job.data.message,
+            entityType: 'Booking',
+            entityId: job.data.bookingId,
           });
           break;
 
@@ -110,6 +122,17 @@ export class NotificationsProcessor extends WorkerHost {
             message: 'shared a post with you',
             entityType: 'Post',
             entityId: job.data.postId,
+          });
+          break;
+
+        case 'tip':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.SYSTEM,
+            message: job.data.message,
+            entityType: 'User',
+            entityId: job.data.actorId,
           });
           break;
 

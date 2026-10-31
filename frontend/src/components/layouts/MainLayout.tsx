@@ -1,9 +1,10 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
+import { useCartStore, cartCount } from '../../store/cart.store';
 import { authApi, notifApi } from '../../api';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +18,8 @@ const navItems = [
   { to: '/communications', icon: MessageCircle, label: 'Communications' },
   { to: '/notifications', icon: Bell, label: 'Notifications' },
   { to: '/orders', icon: ShoppingBag, label: 'Orders' },
+  { to: '/checkout', icon: ShoppingCart, label: 'Cart' },
+  { to: '/seller', icon: Store, label: 'Sell' },
   { to: '/analytics', icon: BarChart2, label: 'Analytics' },
 ];
 
@@ -34,7 +37,7 @@ export default function MainLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const qc = useQueryClient();
-
+  const cartItems = useCartStore((s) => cartCount(s.items));
   const { data: unreadCount = 0 } = useQuery({
     queryKey: ['notifications', 'unread'],
     queryFn: () => notifApi.unreadCount(),
@@ -98,6 +101,11 @@ export default function MainLayout() {
             >
               <Icon size={18} />
               {label}
+              {to === '/checkout' && cartItems > 0 && (
+                <span className="ml-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-brand-500 text-white text-xs font-semibold flex items-center justify-center">
+                  {cartItems}
+                </span>
+              )}
               {to === '/notifications' && unreadCount > 0 && (
                 <span className="ml-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}

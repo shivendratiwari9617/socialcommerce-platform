@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { analyticsApi, businessApi } from '../../api';
-import { useAuthStore } from '../../store/auth.store';
-import { BarChart2, TrendingUp, ShoppingBag, Eye, Loader2 } from 'lucide-react';
+import { BarChart2, TrendingUp, ShoppingBag, Eye, Loader2, Percent, Heart } from 'lucide-react';
 
 function Metric({ label, value, icon: Icon, color }: any) {
   return (
@@ -18,13 +18,11 @@ function Metric({ label, value, icon: Icon, color }: any) {
 }
 
 export default function AnalyticsDashboardPage() {
-  const user = useAuthStore(s => s.user);
-
-  const { data: bizData } = useQuery({
+  const { data: bizData, isLoading: bizLoading } = useQuery({
     queryKey: ['business', 'mine'],
     queryFn: () => businessApi.getMyProfile(),
     select: r => r.data.data,
-    enabled: user?.profileType === 'business',
+    retry: false,
   });
 
   const { data: dashboard, isLoading } = useQuery({
@@ -34,12 +32,15 @@ export default function AnalyticsDashboardPage() {
     enabled: !!bizData?.id,
   });
 
-  if (user?.profileType !== 'business') {
+  if (bizLoading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-brand-500" size={32} /></div>;
+
+  if (!bizData) {
     return (
       <div className="max-w-2xl mx-auto py-12 px-4 text-center">
         <BarChart2 size={48} className="mx-auto text-gray-300 mb-4" />
-        <h2 className="text-xl font-semibold mb-2">Analytics for businesses</h2>
-        <p className="text-gray-500">Upgrade your account to a Business profile to access analytics.</p>
+        <h2 className="text-xl font-semibold mb-2">Analytics for stores</h2>
+        <p className="text-gray-500 mb-4">Open a store to see orders, revenue, fees and engagement.</p>
+        <Link to="/business/setup" className="btn-primary inline-block">Open your store</Link>
       </div>
     );
   }
@@ -50,7 +51,7 @@ export default function AnalyticsDashboardPage() {
     <div className="max-w-4xl mx-auto py-6 px-4 space-y-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2"><BarChart2 size={24} /> Analytics Dashboard</h1>
-        <p className="text-gray-500 text-sm mt-1">Last 30 days · {bizData?.business_name}</p>
+        <p className="text-gray-500 text-sm mt-1">Last 30 days · {bizData?.businessName}</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -60,6 +61,13 @@ export default function AnalyticsDashboardPage() {
         <Metric label="Post Engagements" value={dashboard?.engagement?.total_likes || 0} icon={BarChart2} color="bg-purple-500" />
       </div>
 
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Metric label="Platform Fees" value={`$${(dashboard?.orders?.platformFees ?? 0).toFixed(2)}`} icon={Percent} color="bg-orange-500" />
+        <Metric label="Net Revenue" value={`$${(dashboard?.orders?.netRevenue ?? 0).toFixed(2)}`} icon={TrendingUp} color="bg-emerald-500" />
+        <Metric label="Tips Received" value={dashboard?.tips?.count ?? 0} icon={Heart} color="bg-pink-500" />
+        <Metric label="Tips (net)" value={`$${(dashboard?.tips?.net ?? 0).toFixed(2)}`} icon={Heart} color="bg-pink-400" />
+      </div>
+
       {/* Daily revenue chart (simplified) */}
       {dashboard?.orders?.daily?.length > 0 && (
         <div className="card p-6">
@@ -67,7 +75,7 @@ export default function AnalyticsDashboardPage() {
           <div className="space-y-2">
             {dashboard.orders.daily.map((d: any) => (
               <div key={d.date} className="flex items-center gap-3 text-sm">
-                <span className="w-24 text-gray-500">{d.date}</span>
+                <span className="w-24 text-gray-500">{new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                 <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
                   <div
                     className="h-full bg-brand-500 rounded-full"

@@ -14,9 +14,10 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Business analytics dashboard (views, engagement, sales)' })
   getDashboard(
     @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: any,
     @Query('days') days?: number,
   ) {
-    return this.analyticsService.getBusinessDashboard(id, days ? Number(days) : 30);
+    return this.analyticsService.getBusinessDashboard(id, req.user.id, days ? Number(days) : 30);
   }
 
   @Get('me/top-posts')
