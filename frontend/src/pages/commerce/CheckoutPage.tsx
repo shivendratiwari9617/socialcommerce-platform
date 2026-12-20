@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -16,6 +16,8 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState(emptyAddress);
   const [paying, setPaying] = useState(false);
   const [usePoints, setUsePoints] = useState(false);
+  // One key per distinct order request: pressing Pay twice, or retrying after a dropped connection, reuses it
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
   const total = cartTotal(items);
 
   const { data: loyalty } = useQuery({
@@ -45,13 +47,17 @@ export default function CheckoutPage() {
     setPaying(true);
     try {
       const shippingAddress = Object.fromEntries(Object.entries(address).filter(([, v]) => v.trim() !== ''));
-      const { data } = await commerceApi.createOrder({
+      const payload = {
         businessId,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, ...(i.affiliateCode ? { affiliateCode: i.affiliateCode } : {}) })),
         shippingAddress,
         ...(pointsToUse > 0 ? { redeemPoints: pointsToUse } : {}),
-      });
+      };
+      const signature = JSON.stringify(payload);
+      if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
+      const { data } = await commerceApi.createOrder(payload, attempt.current.key);
       await commerceApi.confirmOrder(data.data.order.id);
+      attempt.current = null;
       clear();
       qc.invalidateQueries({ queryKey: ['growth'] });
       toast.success('Order placed. Thank you!');

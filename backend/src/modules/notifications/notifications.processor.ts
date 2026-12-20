@@ -147,6 +147,17 @@ export class NotificationsProcessor extends WorkerHost {
           });
           break;
 
+        case 'support_reply':
+          await this.notifService.create({
+            recipientId: job.data.recipientId,
+            actorId: job.data.actorId,
+            type: NotificationType.SYSTEM,
+            message: job.data.message,
+            entityType: 'SupportTicket',
+            entityId: job.data.ticketId,
+          });
+          break;
+
         case 'missed_call':
           await this.notifService.create({
             recipientId: job.data.recipientId,

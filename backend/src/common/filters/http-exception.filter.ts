@@ -41,6 +41,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: req.url,
       method: req.method,
+      requestId: (req as any).requestId,
       ...errorBody,
     };
 
@@ -48,7 +49,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.logger.error(
         `${req.method} ${req.url} → ${status}`,
         exception instanceof Error ? exception.stack : String(exception),
-        { body: req.body, params: req.params, query: req.query, userId: (req as any).user?.id },
+        { requestId: (req as any).requestId, body: req.body, params: req.params, query: req.query, userId: (req as any).user?.id },
       );
     } else if (status >= 400) {
       this.logger.warn(`${req.method} ${req.url} → ${status}`, errorBody);

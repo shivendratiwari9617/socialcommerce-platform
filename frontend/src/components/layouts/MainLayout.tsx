@@ -1,7 +1,7 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home, Compass, Search, MessageCircle, Bell, User, ShoppingBag,
-  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone, TrendingUp, Tag, Gift, Link2,
+  BarChart2, LogOut, Menu, X, PlusSquare, Settings, ShoppingCart, Store, Crown, Megaphone, TrendingUp, Tag, Gift, Link2, HelpCircle, Shield,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/auth.store';
 import { useCartStore, cartCount } from '../../store/cart.store';
@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
+import { useT } from '../../i18n';
 
 const navItems = [
   { to: '/', icon: Home, label: 'Home' },
@@ -26,12 +27,20 @@ const navItems = [
   { to: '/analytics', icon: BarChart2, label: 'Analytics' },
   { to: '/pro', icon: Crown, label: 'Pro' },
   { to: '/ads', icon: Megaphone, label: 'Advertise' },
+  { to: '/help', icon: HelpCircle, label: 'Help' },
 ];
+
+const navKeys: Record<string, string> = {
+  '/': 'nav.home', '/discover': 'nav.discover', '/search': 'nav.search', '/communications': 'nav.communications',
+  '/notifications': 'nav.notifications', '/orders': 'nav.orders', '/checkout': 'nav.cart', '/seller': 'nav.sell', '/deals': 'nav.deals',
+  '/rewards': 'nav.rewards', '/affiliate': 'nav.affiliate', '/analytics': 'nav.analytics', '/pro': 'nav.pro', '/ads': 'nav.advertise', '/help': 'nav.help',
+};
 
 // Roadmap items not built yet (none right now); each is hidden once its feature flag is on
 const comingSoonItems: Array<{ label: string; phase: string; featureFlag: string }> = [];
 
 export default function MainLayout() {
+  const t = useT();
   const { user, logout } = useAuthStore();
   const token = useAuthStore((s) => s.accessToken);
   const navigate = useNavigate();
@@ -101,14 +110,14 @@ export default function MainLayout() {
               onClick={() => setSidebarOpen(false)}
             >
               <Icon size={18} />
-              {label}
+              {navKeys[to] ? t(navKeys[to]) : label}
               {to === '/checkout' && cartItems > 0 && (
-                <span className="ml-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-brand-500 text-white text-xs font-semibold flex items-center justify-center">
+                <span className="ms-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-brand-500 text-white text-xs font-semibold flex items-center justify-center">
                   {cartItems}
                 </span>
               )}
               {to === '/notifications' && unreadCount > 0 && (
-                <span className="ml-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
+                <span className="ms-auto min-w-[1.25rem] h-5 px-1 rounded-full bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -122,7 +131,18 @@ export default function MainLayout() {
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${location.pathname === '/market' ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50'}`}
             >
               <TrendingUp size={18} />
-              Market insights
+              {t('nav.market')}
+            </Link>
+          )}
+
+          {(user?.role === 'admin' || user?.role === 'moderator') && (
+            <Link
+              to="/admin/console"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${location.pathname === '/admin/console' ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50'}`}
+            >
+              <Shield size={18} />
+              {t('nav.admin')}
             </Link>
           )}
 
@@ -204,7 +224,7 @@ export default function MainLayout() {
             className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors"
           >
             <LogOut size={16} />
-            Sign out
+            {t('nav.signOut')}
           </button>
         </div>
       </aside>

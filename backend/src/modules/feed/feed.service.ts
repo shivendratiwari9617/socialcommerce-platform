@@ -1,10 +1,10 @@
-import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, SelectQueryBuilder } from 'typeorm';
 import { Post, PostMedia } from '../../database/entities/post.entity';
 import { Follow, Connection } from '../../database/entities/social.entity';
 import { User } from '../../database/entities/user.entity';
-import { PaginationDto, paginate } from '../../common/pagination/pagination.dto';
+import { PaginationDto, paginate, paginateCursor, encodeCursor, decodeCursor } from '../../common/pagination/pagination.dto';
 
 @Injectable()
 export class FeedService {
@@ -42,6 +42,26 @@ export class FeedService {
   }
 
   /**
+   * Keyset paging: newest first, ties broken by id, resuming strictly after the last row the client saw.
+   * Unlike offset paging, posts created while someone scrolls never cause repeats or gaps, and cost does not grow with depth.
+   * Times are compared at millisecond precision, the same precision the cursor carries.
+   */
+  private async cursorPage(qb: SelectQueryBuilder<Post>, limit: number, cursor?: string) {
+    const created = "date_trunc('milliseconds', p.created_at)";
+    if (cursor) {
+      const pos = decodeCursor(cursor);
+      if (!pos) throw new BadRequestException('Invalid cursor');
+      qb.andWhere(`(${created}, p.id) < (:cts::timestamptz, :cid::uuid)`, { cts: pos.createdAt.toISOString(), cid: pos.id });
+    }
+    const rows = await qb.orderBy(created, 'DESC').addOrderBy('p.id', 'DESC').limit(limit + 1).getMany();
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    await this.attachMedia(items);
+    const last = items[items.length - 1];
+    return paginateCursor(items, limit, hasMore && last ? encodeCursor(last.createdAt, last.id) : undefined);
+  }
+
+  /**
    * Home feed: the viewer's own posts plus public/followers-only posts from accounts they follow,
    * newest first. Public posts from everyone else live in the Discover feed.
    * Never returns unbounded result sets — always paginated.
@@ -56,6 +76,17 @@ export class FeedService {
     });
     const followingIds = follows.map(f => f.followingId);
     followingIds.push(userId); // include own posts
+
+    if (pagination.paging === 'cursor') {
+      const qb = this.postRepo
+        .createQueryBuilder('p')
+        .leftJoinAndSelect('p.user', 'u')
+        .leftJoinAndSelect('p.originalPost', 'op')
+        .leftJoinAndSelect('op.user', 'ou')
+        .where('p.user_id IN (:...ids) AND p.visibility IN (:...visibilities)', { ids: followingIds, visibilities: ['public', 'followers'] })
+        .andWhere('p.deleted_at IS NULL');
+      return this.cursorPage(qb, limit, pagination.cursor);
+    }
 
     const [items, total] = await this.postRepo
       .createQueryBuilder('p')
@@ -79,6 +110,16 @@ export class FeedService {
 
   async getDiscoveryFeed(pagination: PaginationDto) {
     const { page = 1, limit = 20 } = pagination;
+    if (pagination.paging === 'cursor') {
+      const qb = this.postRepo
+        .createQueryBuilder('p')
+        .leftJoinAndSelect('p.user', 'u')
+        .leftJoinAndSelect('p.originalPost', 'op')
+        .leftJoinAndSelect('op.user', 'ou')
+        .where('p.visibility = :vis', { vis: 'public' })
+        .andWhere('p.deleted_at IS NULL');
+      return this.cursorPage(qb, limit, pagination.cursor);
+    }
     const [items, total] = await this.postRepo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.user', 'u')

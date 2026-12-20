@@ -5,6 +5,7 @@ import { Repository, DataSource, EntityManager } from 'typeorm';
 import { AdCampaign, AdHide, AdImpression, AdStatus, AdTargeting } from '../../database/entities/ads.entity';
 import { User } from '../../database/entities/user.entity';
 import { isProUser } from '../auth/guards/pro.guard';
+import { FlagsService } from '../../common/flags/flags.module';
 
 const DAILY_VIEW_CAP_PER_CAMPAIGN = 3;
 const REUSE_WINDOW_MINUTES = 10;
@@ -51,11 +52,12 @@ export class AdServingService {
     @InjectRepository(AdHide) private readonly hideRepo: Repository<AdHide>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly flags: FlagsService,
   ) {}
 
   /** Picks at most one ad for this viewer. Pro members never see ads. */
   async serve(viewer: User, placement = 'home') {
-    if (isProUser(viewer)) return { ad: null };
+    if (isProUser(viewer) || !(await this.flags.isEnabled('ads'))) return { ad: null };
 
     const now = new Date();
     const candidates = await this.campaignRepo.createQueryBuilder('c')

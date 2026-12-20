@@ -6,6 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { IdempotencyInterceptor } from '../../common/idempotency/idempotency.interceptor';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../../database/entities/user.entity';
 import { AdsService } from './ads.service';
@@ -30,6 +31,7 @@ export class AdsController {
   }
 
   @Post('wallet/topup')
+  @UseInterceptors(IdempotencyInterceptor)
   @ApiOperation({ summary: 'Add funds to your ad wallet (test mode credits without a card)' })
   topUp(@Body() dto: TopUpDto, @Req() req: any, @Ip() ip: string) {
     return this.ads.topUp(req.user.id, dto.amountUsd, ip);

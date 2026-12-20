@@ -11,6 +11,11 @@ export default function AuthLayout() {
         <div className="card p-8">
           <Outlet />
         </div>
+        <p className="text-center text-xs text-gray-400 mt-4 space-x-3">
+          <Link to="/terms" className="hover:underline">Terms</Link>
+          <Link to="/privacy-policy" className="hover:underline">Privacy policy</Link>
+          <Link to="/guidelines" className="hover:underline">Community guidelines</Link>
+        </p>
       </div>
     </div>
   );

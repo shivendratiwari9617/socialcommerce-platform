@@ -113,7 +113,7 @@ export default function ScheduledPostsPage() {
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLE[item.status] || 'bg-gray-100'}`}>{item.status}</span>
               <span className="text-xs text-gray-500">{item.scheduledAt ? format(new Date(item.scheduledAt), 'EEE d MMM, h:mm a') : 'No time set'}</span>
             </div>
-            {editing?.id === item.id ? (
+            {editing && editing.id === item.id ? (
               <div className="space-y-2">
                 <textarea aria-label="Caption" className="input resize-none" rows={3} maxLength={2200} value={editing.caption} onChange={(e) => setEditing({ ...editing, caption: e.target.value })} />
                 <input aria-label="Publish at" type="datetime-local" className="input" value={editing.when} onChange={(e) => setEditing({ ...editing, when: e.target.value })} />

@@ -9,3 +9,6 @@ data/
 *.sqlite
 *.sqlite3
 load-test-results.json
+
+base.txt
+ROADMAP copy.md

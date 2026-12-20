@@ -5,8 +5,11 @@ import StoriesBar from '../components/stories/StoriesBar';
 import CreatePostButton from '../components/posts/CreatePostButton';
 import SponsoredCard from '../components/ads/SponsoredCard';
 import { Loader2 } from 'lucide-react';
+import { PostSkeleton } from '../components/ui/Skeleton';
+import { useT } from '../i18n';
 
 export default function FeedPage() {
+  const t = useT();
   const {
     data,
     fetchNextPage,
@@ -15,12 +18,10 @@ export default function FeedPage() {
     isLoading,
   } = useInfiniteQuery({
     queryKey: ['feed', 'home'],
-    queryFn: ({ pageParam = 1 }) => feedApi.home({ page: pageParam, limit: 20 }),
-    getNextPageParam: (last) => {
-      const meta = last.data?.meta;
-      return meta?.hasNext ? meta.page + 1 : undefined;
-    },
-    initialPageParam: 1,
+    // Cursor paging: posts that arrive while you scroll never cause repeats or gaps
+    queryFn: ({ pageParam }) => feedApi.home({ paging: 'cursor', limit: 20, ...(pageParam ? { cursor: pageParam } : {}) }),
+    getNextPageParam: (last) => last.data?.meta?.nextCursor as string | undefined,
+    initialPageParam: '' as string,
   });
 
   const posts = data?.pages.flatMap(p => p.data?.data || []) ?? [];
@@ -35,10 +36,10 @@ export default function FeedPage() {
 
       {/* Feed */}
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="animate-spin text-brand-500" size={32} /></div>
+        <div className="space-y-4"><PostSkeleton /><PostSkeleton /></div>
       ) : posts.length === 0 ? (
         <div className="card p-8 text-center text-gray-500">
-          <p className="font-medium">Nothing in your feed yet.</p>
+          <p className="font-medium">{t('feed.empty')}</p>
           <p className="text-sm mt-1">Follow some people or explore the discover tab.</p>
         </div>
       ) : (
@@ -56,7 +57,7 @@ export default function FeedPage() {
               disabled={isFetchingNextPage}
               className="w-full btn-secondary"
             >
-              {isFetchingNextPage ? 'Loading…' : 'Load more'}
+              {isFetchingNextPage ? <Loader2 className="animate-spin inline" size={16} /> : t('common.loadMore')}
             </button>
           )}
         </>

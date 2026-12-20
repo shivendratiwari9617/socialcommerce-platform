@@ -1,7 +1,8 @@
-import { Controller, Post, Get, Patch, Param, Body, UseGuards, Req, Ip, Query, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Param, Body, UseGuards, UseInterceptors, Req, Ip, Query, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { IdempotencyInterceptor } from '../../common/idempotency/idempotency.interceptor';
 import { CommerceService } from './commerce.service';
 import { PaginationDto } from '../../common/pagination/pagination.dto';
 import {
@@ -30,7 +31,8 @@ export class CommerceController {
   // ── Orders ──
 
   @Post('orders')
-  @ApiOperation({ summary: 'Create an order. Prices come from the catalogue, never from the request' })
+  @UseInterceptors(IdempotencyInterceptor)
+  @ApiOperation({ summary: 'Create an order. Prices come from the catalogue, never from the request. Send an Idempotency-Key header to make retries safe' })
   createOrder(@Body() dto: CreateOrderDto, @Req() req: any, @Ip() ip: string) {
     return this.commerceService.createOrder(req.user.id, dto, ip);
   }
@@ -68,6 +70,7 @@ export class CommerceController {
   // ── Bookings ──
 
   @Post('bookings')
+  @UseInterceptors(IdempotencyInterceptor)
   @ApiOperation({ summary: 'Book a service' })
   createBooking(@Body() dto: CreateBookingDto, @Req() req: any, @Ip() ip: string) {
     return this.commerceService.createBooking(req.user.id, dto, ip);
@@ -100,6 +103,7 @@ export class CommerceController {
   }
 
   @Post('tips')
+  @UseInterceptors(IdempotencyInterceptor)
   @ApiOperation({ summary: 'Tip another user (platform commission applies)' })
   createTip(@Body() dto: CreateTipDto, @Req() req: any, @Ip() ip: string) {
     return this.commerceService.createTip(req.user.id, dto.recipientId, dto.amount, dto.postId ?? null, ip);

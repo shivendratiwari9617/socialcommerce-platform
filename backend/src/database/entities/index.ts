@@ -20,6 +20,9 @@ import { ScheduledPost } from './scheduled-post.entity';
 import { AdWallet, AdCampaign, AdImpression, AdHide } from './ads.entity';
 import { InsightApiKey, InsightSubscription } from './insights.entity';
 import { LoyaltyAccount, LoyaltyEvent, AffiliateLink, AffiliateCommission } from './growth.entity';
+import { IdempotencyKey } from './idempotency.entity';
+import { FeatureFlag } from './feature-flag.entity';
+import { SupportTicket, SupportMessage } from './support.entity';
 
 export const entities = [
   AuditLog,
@@ -36,6 +39,10 @@ export const entities = [
   LoyaltyEvent,
   AffiliateLink,
   AffiliateCommission,
+  IdempotencyKey,
+  FeatureFlag,
+  SupportTicket,
+  SupportMessage,
   User,
   Post,
   PostMedia,

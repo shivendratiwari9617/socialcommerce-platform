@@ -169,7 +169,8 @@ export const businessApi = {
 // ── Commerce ──────────────────────────────────────────────────────────
 export const commerceApi = {
   getConfig: () => api.get('/commerce/config'),
-  createOrder: (data: any) => api.post('/commerce/orders', data),
+  createOrder: (data: any, idempotencyKey?: string) =>
+    api.post('/commerce/orders', data, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined),
   confirmOrder: (id: string) => api.post(`/commerce/orders/${id}/confirm`),
   getOrder: (id: string) => api.get(`/commerce/orders/${id}`),
   getBusinessOrders: (bizId: string, params?: any) => api.get(`/commerce/orders/business/${bizId}`, { params }),

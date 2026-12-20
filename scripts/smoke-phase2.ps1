@@ -150,7 +150,7 @@ $bookingId = $bk.Json.data.id
 Check 'alice books the service' ($bk.Status -in 200, 201 -and $bookingId)
 Check 'booking carries the 5% fee (2.50)' ((Money $bk.Json.data.platformFee) -eq 2.50)
 Check 'seller is notified of the booking request' (HasNotif $tok.carol 'booking_update' $id.alice)
-Check 'seller sees the booking with customer and service names' ((Api Get "/commerce/bookings/business/$bizId" $tok.carol).Json.data | Where-Object { $_.id -eq $bookingId -and $_.customer.username -eq 'test_alice' -and $_.product.name -like 'Consult*' })
+Check 'seller sees the booking with customer and service names' ((Api Get "/commerce/bookings/business/$bizId?limit=100" $tok.carol).Json.data | Where-Object { $_.id -eq $bookingId -and $_.customer.username -eq 'test_alice' -and $_.product.name -like 'Consult*' })
 Check "another user cannot list the business's bookings (403)" ((Api Get "/commerce/bookings/business/$bizId" $tok.dave).Status -eq 403)
 Check 'the customer cannot confirm their own booking (400)' ((Api Patch "/commerce/bookings/$bookingId/status" $tok.alice @{ status = 'confirmed' }).Status -eq 400)
 Check 'seller confirms' ((Api Patch "/commerce/bookings/$bookingId/status" $tok.carol @{ status = 'confirmed' }).Json.data.status -eq 'confirmed')

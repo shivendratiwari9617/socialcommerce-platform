@@ -27,6 +27,12 @@ import { ScheduledPostsModule } from './modules/scheduled-posts/scheduled-posts.
 import { AdsModule } from './modules/ads/ads.module';
 import { MarketInsightsModule } from './modules/market-insights/market-insights.module';
 import { GrowthModule } from './modules/growth/growth.module';
+import { OpsModule } from './common/ops/ops.module';
+import { IdempotencyModule } from './common/idempotency/idempotency.module';
+import { FlagsModule } from './common/flags/flags.module';
+import { PrivacyModule } from './modules/privacy/privacy.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { SupportModule } from './modules/support/support.module';
 import { entities } from './database/entities';
 
 @Module({
@@ -87,6 +93,9 @@ import { entities } from './database/entities';
     StorageModule,
     AuditModule,
     MailModule,
+    OpsModule,
+    IdempotencyModule,
+    FlagsModule,
 
     // Feature modules
     HealthModule,
@@ -108,6 +117,9 @@ import { entities } from './database/entities';
     AdsModule,
     MarketInsightsModule,
     GrowthModule,
+    PrivacyModule,
+    AdminModule,
+    SupportModule,
   ],
 })
 export class AppModule {}

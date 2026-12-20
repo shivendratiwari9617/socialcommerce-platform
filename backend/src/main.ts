@@ -10,6 +10,8 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { MetricsService } from './common/ops/metrics.service';
+import { requestContext } from './common/ops/request-context.middleware';
 
 async function bootstrap() {
   const logger = WinstonModule.createLogger({
@@ -34,6 +36,10 @@ async function bootstrap() {
 
   // WebSocket adapter
   app.useWebSocketAdapter(new IoAdapter(app));
+
+  // Request ids, access log and metrics; finish in-flight requests when the container is stopped
+  app.use(requestContext(app.get(MetricsService)));
+  app.enableShutdownHooks();
 
   // Static media files served from local disk volume
   app.useStaticAssets(process.env.MEDIA_STORAGE_PATH || '/app/media', {

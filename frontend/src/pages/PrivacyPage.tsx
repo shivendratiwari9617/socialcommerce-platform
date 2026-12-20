@@ -1,8 +1,61 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, Loader2, Download, Trash2 } from 'lucide-react';
 import { marketApi } from '../api/marketInsights';
+import { privacyApi } from '../api/platform';
+import { useAuthStore } from '../store/auth.store';
+
+function YourData() {
+  const navigate = useNavigate();
+  const logout = useAuthStore((s) => s.logout);
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState('');
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const download = async () => {
+    try { await privacyApi.downloadExport(); toast.success('Your data is downloading'); } catch { toast.error('Could not prepare your data'); }
+  };
+  const close = async () => {
+    setBusy(true);
+    try {
+      await privacyApi.deleteAccount(password, word);
+      logout();
+      toast.success('Your account has been closed');
+      navigate('/login');
+    } catch (err: any) {
+      const msg = err.response?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : msg || 'Could not close the account');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="card p-5 space-y-4">
+      <h2 className="font-semibold">Your data</h2>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-600">Download everything we hold about you as a file. Passwords are never included.</p>
+        <button onClick={download} className="btn-secondary text-sm inline-flex items-center gap-1 shrink-0"><Download size={14} /> Download my data</button>
+      </div>
+      <div className="border-t pt-4">
+        <p className="text-sm text-gray-600">Close your account and erase your personal details. Your posts are removed. Order and payment records are kept without your name, because the law requires it. This cannot be undone.</p>
+        {!confirming ? (
+          <button onClick={() => setConfirming(true)} className="btn-secondary text-sm text-red-600 mt-3 inline-flex items-center gap-1"><Trash2 size={14} /> Close my account</button>
+        ) : (
+          <div className="mt-3 space-y-2">
+            <input type="password" className="input" aria-label="Your password" placeholder="Your password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input className="input" aria-label="Type DELETE to confirm" placeholder="Type DELETE to confirm" value={word} onChange={(e) => setWord(e.target.value)} />
+            <div className="flex gap-2">
+              <button onClick={close} disabled={busy || word !== 'DELETE'} className="btn-primary text-sm bg-red-600 hover:bg-red-700">{busy ? 'Closing…' : 'Close my account for good'}</button>
+              <button onClick={() => { setConfirming(false); setPassword(''); setWord(''); }} className="btn-secondary text-sm">Cancel</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function PrivacyPage() {
   const qc = useQueryClient();
@@ -72,6 +125,8 @@ export default function PrivacyPage() {
         </div>
         <p className="text-gray-500">Your choice does not change how the rest of the app works for you.</p>
       </div>
+
+      <YourData />
 
       <Link to="/settings" className="text-sm text-brand-600 underline">Back to settings</Link>
     </div>

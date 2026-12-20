@@ -14,6 +14,7 @@ import { createHash, randomBytes } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 
 import { User, AccountStatus } from '../../database/entities/user.entity';
+import { FlagsService } from '../../common/flags/flags.module';
 import { AuthToken, AuthTokenType } from '../../database/entities/auth-token.entity';
 import { AuditService } from '../../common/audit/audit.service';
 import { MailService } from '../../common/mail/mail.service';
@@ -36,9 +37,11 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
+    private readonly flags: FlagsService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress: string): Promise<{ user: User; tokens: any }> {
+    await this.flags.assertEnabled('signups', 'New sign-ups are paused for a moment. Please try again later.');
     const existingEmail = await this.userRepo.findOne({ where: { email: dto.email } });
     if (existingEmail) throw new ConflictException('Email already registered');
 

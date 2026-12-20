@@ -25,7 +25,7 @@
 | 4 | Scale-dependent monetisation | Advertising | ✅ **Passed local gate (2026-11-01):** 90/90 API checks plus a browser run (create, review, serve, click, bill, report), Phases 1 to 3 re-run green. Done: wallet, campaigns, review, serving, targeting, CPC and CPM billing, budgets, hiding, reports, boost, Pro ad-free. Not done: card top-ups and invoices (need Stripe), conversions, interest targeting, stories and search placements |
 | 5 | Data and insights | B2B reports | ✅ **Passed local gate (2026-11-01):** 102/102 API checks plus a browser run (opt-in, reports, API key, emailed report, access rules), Phases 1 to 4 re-run green. Done: opt-in consent and privacy page, anonymised sales and hashtag reports with a minimum group size, CSV export, API keys, emailed reports. Not done: data warehouse (queries run on the live database), government partnerships, legal review of the policy text |
 | 6 | Advanced differentiators | Mixed | ✅ **Subset passed local gate (2026-11-01):** shoppable posts, flash deals, loyalty points and badges, affiliate programme. 101/101 API checks plus a browser run, Phases 1 to 5 re-run green. Not built: live streams, AI features, local map, events and tickets, communities, collaborations, group buying, wallet |
-| 7 | Global scale, premium experience, reliability | n/a (enables every phase) | ⬜ Not started. Code-level foundations during Stage A, cloud items from Stage B |
+| 7 | Global scale, premium experience, reliability | n/a (enables every phase) | ✅ **Local-feasible subset passed (2026-11-01):** 120/120 API checks plus a browser run, Phases 1 to 6 re-run green. Done: request ids, metrics, readiness, idempotency keys, keyset paging, kill switches, admin console, support tickets, data export and account deletion, lazy routes, error boundary, offline banner, language switcher with right-to-left. Not done (cloud, or too large for local): WebSocket scale-out, object storage and CDN, search engine, multi-region, autoscaling, dark mode, full translation, legal review |
 | X | Cross-cutting (security, quality, frontend basics) | n/a | 🟡 Foundations done, hardening needed |
 
 ---
@@ -192,6 +192,9 @@ These block meaningful testing, so fix them first.
 | 25 | 5 | Consent switch accepted any text such as "maybe" as true because of implicit type conversion | Medium | ✅ Fixed (reads the raw value; caught by the Phase 5 suite) |
 | 26 | 6 | The create-post dialog could grow taller than the screen once the product list was open, hiding the Post button | Low | ✅ Fixed (dialog scrolls) |
 | 27 | 6 | Seller revenue ignored points discounts and affiliate commissions, so net revenue plus fees no longer matched gross revenue | Medium | ✅ Fixed (revenue is the item total; the dashboard shows affiliate commissions separately) |
+| 28 | 7 | The first readiness check after a restart reported Redis as down because it ran before the connection was ready | Low | ✅ Fixed (the check waits for the connection) |
+| 29 | 7 | Replayed idempotent responses included fields that the normal response hides | Low | ✅ Fixed (the saved response is stored in the same form it was sent) |
+| 30 | 7 | Suspending an account used a browser prompt box, which some browsers and test tools block | Low | ✅ Fixed (reason is typed inline) |
 
 ### A.9 Features that blocked local testing
 
@@ -551,8 +554,8 @@ These go beyond the original five phases. They are the "new advanced features" i
 | Docker Compose dev setup with hot reload | ✅ |
 | LAN access (nginx, Vite on 0.0.0.0) | ✅ |
 | HTTPS (needed for calls on other devices) | 🔒 |
-| Worker container healthcheck shows unhealthy | 🟡 |
-| nginx re-resolves the backend after a backend restart (currently returns 502 until nginx restarts) | ⬜ |
+| Worker container healthcheck shows unhealthy | ✅ |
+| nginx re-resolves the backend after a backend restart (currently returns 502 until nginx restarts) | ✅ |
 | Database migrations (dev uses `synchronize`, production must not) | ⬜ |
 | Production deployment, environments, CI/CD | ⬜ |
 | Object storage / CDN for media (local volume today) | ⬜ |
@@ -609,8 +612,8 @@ Findings marked *(code)* come from reading the current implementation.
 | **Foundation:** WebSocket scale-out with a Redis adapter and shared presence | ⬜ | *(code)* the gateway keeps connected sockets in an in-memory map, so a second API instance would not reach users connected to the first |
 | **Foundation:** move scheduled jobs out of the API process | ⬜ | *(code)* `@Cron` tasks such as story expiry run in every API instance. Use BullMQ repeatable jobs or a leader lock |
 | **Foundation:** object storage and CDN for media | ⬜ | *(code)* files are buffered in API memory and written to a local disk volume. Use S3-compatible storage with presigned direct uploads |
-| **Foundation:** cursor (keyset) pagination everywhere | ⬜ | *(code)* feeds use offset pagination, which gets slower and unstable on large tables. The response type already has a `nextCursor` field |
-| **Foundation:** observability (logs, metrics, traces) | ⬜ | See 7.4. You cannot scale what you cannot measure |
+| **Foundation:** cursor (keyset) pagination everywhere | 🟡 | Home and Discover feeds support `paging=cursor` (stable while new posts arrive, no repeats or gaps) and the Home feed page uses it. Profile feeds, notifications, search and comments are still offset-based. A time-ordered index should be added before large scale |
+| **Foundation:** observability (logs, metrics, traces) | 🟡 | Request ids, per-route metrics and a readiness probe exist (see 7.4). No traces, dashboards or alerting yet |
 | Timeline architecture: precomputed home feeds in Redis (fan-out on write), fan-out on read for very large accounts | ⬜ | *(code)* home feed is a SQL query with an `IN` list of followed accounts. A `distribute-feed` job exists as a starting point |
 | Feed ranking service with cached candidate sets | ⬜ | |
 | Redis caching layer (profiles, feeds, product pages, counts) with invalidation rules | ⬜ | |
@@ -622,15 +625,15 @@ Findings marked *(code)* come from reading the current implementation.
 | Dedicated search engine (OpenSearch, Elasticsearch or Typesense) with typo tolerance and multilingual analysers | ⬜ | Postgres full-text search will not hold up at scale |
 | Event backbone (Kafka, NATS or SQS) for analytics, search indexing and feed updates | ⬜ | |
 | Analytics events written off the request path (batched) | ⬜ | |
-| Idempotency keys on payments, orders and tips | ⬜ | Prevents double charges on retries |
+| Idempotency keys on payments, orders and tips | ✅ | `Idempotency-Key` header on orders, bookings, tips and ad top-ups. A retry returns the saved result, the same key with a different request is refused, two simultaneous calls cannot both succeed, a failed attempt does not use up the key. Kept 24 hours. Checkout sends one key per distinct request |
 | Transactional outbox so database writes and queued jobs never disagree | ⬜ | |
 | Dead-letter queues, retry with backoff, job monitoring dashboard | ⬜ | The worker container currently reports unhealthy |
 | Distributed rate limiting (Redis store), per-user and per-IP quotas | 🟡 | Throttler is configured, confirm it is shared across instances |
 | Timeouts, circuit breakers and graceful degradation for third parties (Stripe, storage, email) | ⬜ | |
-| Graceful shutdown and connection draining | ⬜ | |
+| Graceful shutdown and connection draining | 🟡 | Shutdown hooks are on; draining under load is not tested |
 | Container orchestration with autoscaling (Kubernetes or ECS), readiness and liveness probes | ⬜ | |
 | Zero-downtime deploys (rolling, blue/green or canary) | ⬜ | |
-| nginx or ingress that re-resolves backends dynamically | ⬜ | Today nginx returns 502 until restarted after a backend restart |
+| nginx or ingress that re-resolves backends dynamically | ✅ | Fixed in Phase 1 (Docker DNS with a short TTL) |
 | Own TURN servers (coturn) for calls | 🔒 | Public STUN alone fails behind many corporate and mobile networks |
 | Selective-forwarding media server (LiveKit, mediasoup) for group calls and live streams | ⬜ | Peer-to-peer does not scale past 1:1 |
 | Multi-region deployment: read replicas first, then active-active, with geo-routing | ⬜ | |
@@ -642,9 +645,9 @@ Findings marked *(code)* come from reading the current implementation.
 | Item | Status | Notes |
 |------|--------|-------|
 | Responsive layout | ✅ | |
-| Code splitting and lazy-loaded routes, bundle-size budget | ⬜ | |
+| Code splitting and lazy-loaded routes, bundle-size budget | ✅ | Pages load on first visit and vendor libraries are split. First load is about 230 kB compressed (React 116, app 47, data 35, UI 18, realtime 15). No size gate in CI yet |
 | Optimistic updates (like, follow, save, send message) with rollback | ⬜ | Makes the app feel instant |
-| Skeleton loaders and consistent empty and error states | ⬜ | |
+| Skeleton loaders and consistent empty and error states | 🟡 | Feed skeletons and a page-level fallback. Most other pages still show a spinner |
 | Virtualised long lists (feeds, chats, notifications) | ⬜ | |
 | Infinite scroll with prefetch of the next page | 🟡 | Only the profile modals have it |
 | Image placeholders (blurhash), lazy loading, responsive `srcset`, WebP / AVIF | ⬜ | |
@@ -659,14 +662,14 @@ Findings marked *(code)* come from reading the current implementation.
 | Design system with tokens, motion guidelines and haptics on mobile | ⬜ | |
 | Dark mode and theme support | ⬜ | |
 | Reduced-motion and high-contrast support | ⬜ | |
-| Progressive Web App (install, offline shell, background sync) | ⬜ | |
+| Progressive Web App (install, offline shell, background sync) | 🟡 | Manifest, offline shell service worker (production builds only) and an offline banner. No background sync, SVG icon only, installability not tested on a device |
 | Web push notifications and mobile push (FCM, APNs) | ⬜ | |
 | Deep links and universal links | ⬜ | |
 | Native mobile apps | ⬜ | See Phase 6 |
 | Low-bandwidth / data-saver mode for emerging markets | ⬜ | |
 | Core Web Vitals monitoring with real-user data | ⬜ | |
 | Keyboard shortcuts and desktop power features | ⬜ | |
-| Error boundaries and friendly failure screens | ⬜ | |
+| Error boundaries and friendly failure screens | ✅ | A crashed page shows a message with reload and home buttons instead of a blank screen |
 
 ### 7.3 Global readiness (languages, money, law)
 
@@ -674,10 +677,10 @@ Findings marked *(code)* come from reading the current implementation.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Internationalisation framework (ICU messages, plurals), externalised strings | ⬜ | **Foundation.** Retrofitting hard-coded strings later is expensive |
+| Internationalisation framework (ICU messages, plurals), externalised strings | 🟡 | Small in-house system: English, Spanish, Hindi and Arabic for the app shell (menus, settings, errors, offline notice), a language switcher, saved choice. No plural rules, and most page text is not extracted yet |
 | Translation workflow (translation platform, review, fallbacks) | ⬜ | |
-| Right-to-left layouts (Arabic, Hebrew, Urdu) | ⬜ | |
-| Locale-aware dates, numbers, currency, units and timezones | ⬜ | |
+| Right-to-left layouts (Arabic, Hebrew, Urdu) | 🟡 | Choosing Arabic flips the page direction and the sidebar. Many pages use left and right spacing that does not mirror yet |
+| Locale-aware dates, numbers, currency, units and timezones | 🟡 | Product prices use the browser's currency formatting for the chosen language. Other amounts and dates are not converted yet |
 | Automatic translation of posts, comments and messages | ⬜ | |
 | Multilingual search (CJK, Indic scripts, transliteration) | ⬜ | |
 | Full Unicode, emoji and script-appropriate fonts | ⬜ | |
@@ -699,9 +702,9 @@ Findings marked *(code)* come from reading the current implementation.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Terms of service, privacy policy, community guidelines pages | ⬜ | **Foundation.** Needed before public launch |
-| Cookie and tracking consent | ⬜ | |
-| GDPR / UK GDPR, CCPA / CPRA, India DPDP Act, Brazil LGPD: access, export, deletion, correction | ⬜ | |
+| Terms of service, privacy policy, community guidelines pages | 🟡 | Public draft pages, linked from sign-in and settings. They need legal review before launch |
+| Cookie and tracking consent | 🟡 | The app sets no advertising or tracking cookies, only browser storage for sign-in, cart, language and speed, which the policy states. A consent banner becomes necessary if analytics or ad cookies are added |
+| GDPR / UK GDPR, CCPA / CPRA, India DPDP Act, Brazil LGPD: access, export, deletion, correction | 🟡 | Download my data (JSON) and close my account (personal details erased, posts removed, order and payment records kept without the name, blocked while orders or ad-wallet money are open) are built and audited. Correction is the profile editor. No cooling-off period, no per-law review |
 | Data residency options (regional storage for EU, India and others) | ⬜ | |
 | Age verification and child-safety rules (COPPA, age-appropriate design codes) | ⬜ | |
 | EU Digital Services Act: notice-and-action, statements of reasons, transparency reports | ⬜ | |
@@ -723,8 +726,8 @@ Findings marked *(code)* come from reading the current implementation.
 | Item | Status | Notes |
 |------|--------|-------|
 | Audit log of every write | ✅ | |
-| Structured logs with correlation IDs | ⬜ | **Foundation** |
-| Metrics (Prometheus or cloud equivalent) and dashboards | ⬜ | **Foundation** |
+| Structured logs with correlation IDs | 🟡 | Every response and error body carries an `X-Request-Id` (a caller's id is kept if it is safe) and each request is logged with it. Not JSON-formatted, not passed to other services |
+| Metrics (Prometheus or cloud equivalent) and dashboards | 🟡 | `GET /api/ops/metrics` (admin only): request counts and latency histograms by route, uptime, memory. Readiness probe at `/api/ops/ready` (database and Redis). Per instance, no scraper, dashboards or alerts yet |
 | Distributed tracing (OpenTelemetry) | ⬜ | |
 | Error tracking (Sentry) for frontend and backend | ⬜ | |
 | Alerting, on-call rota, incident runbooks, status page | ⬜ | |
@@ -733,7 +736,7 @@ Findings marked *(code)* come from reading the current implementation.
 | Safe schema migrations (expand and contract, no `synchronize` in production) | ⬜ | **Foundation** |
 | Infrastructure as code (Terraform) and reproducible environments (dev, staging, production) | ⬜ | |
 | CI/CD with automated tests, lint, type checks, security scans | ⬜ | |
-| Feature flags, gradual rollouts and kill switches | ⬜ | |
+| Feature flags, gradual rollouts and kill switches | 🟡 | Three kill switches with an admin screen: checkout, ads and sign-ups. Effective within seconds. No percentage rollouts |
 | A/B testing and experiment platform | ⬜ | |
 | Secrets manager and key rotation | ⬜ | |
 | Chaos and failure-injection testing | ⬜ | |
@@ -743,9 +746,9 @@ Findings marked *(code)* come from reading the current implementation.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| In-app help centre and searchable FAQ | ⬜ | |
-| Support tickets and live chat with SLAs | ⬜ | |
-| Priority support for Pro users and business subscribers | ⬜ | |
+| In-app help centre and searchable FAQ | ✅ | Searchable FAQ of eight common questions, linked to support |
+| Support tickets and live chat with SLAs | 🟡 | Tickets with threaded replies, reopening, solving, a limit of 5 open per member, and reply notifications. First-reply targets (4 hours priority, 24 standard) are shown and late tickets are flagged for staff, but nothing alerts anyone. No live chat |
+| Priority support for Pro users and business subscribers | ✅ | Pro members and business accounts are marked priority and shown first to staff |
 | Dedicated account management for large sellers | ⬜ | |
 | Transactional email templates (receipts, security alerts, digests) with good deliverability | ⬜ | |
 | Notification preferences and quiet hours | ⬜ | |
@@ -759,11 +762,11 @@ Findings marked *(code)* come from reading the current implementation.
 | Item | Status | Notes |
 |------|--------|-------|
 | Moderation queue | ✅ | |
-| Admin console: user management, suspensions, impersonation with audit | ⬜ | |
+| Admin console: user management, suspensions, impersonation with audit | 🟡 | Search accounts, suspend with a recorded reason (signs the person out), reactivate, change roles, read the audit log, work the support queue. Admins cannot suspend themselves or other admins. No impersonation |
 | Role-based access control (admin, moderator, finance, support) | 🟡 | Guard and decorator exist (admin, moderator). Finance and support roles and an admin console are still to do |
 | Finance tools: payout reconciliation, refunds, commission reports, chargebacks | ⬜ | |
 | Fraud review dashboard | ⬜ | |
-| Configuration and feature-flag console | ⬜ | |
+| Configuration and feature-flag console | 🟡 | Feature switches only |
 | Business intelligence dashboards for the team | ⬜ | |
 | Content and catalogue management tools | ⬜ | |
 
@@ -815,6 +818,8 @@ Findings marked *(code)* come from reading the current implementation.
 
 | Date | Change |
 |------|--------|
+| 2026-11-01 | Phase 7 (local-feasible subset): observability foundations, idempotency, keyset paging, kill switches, admin console, support, data export and deletion, lazy routes, language switcher, PWA shell |
+| 2026-11-01 | Phase 6: shoppable posts, flash deals, loyalty, affiliate. Phase 5: market insights. Phase 4: advertising |
 | 2026-11-01 | Roadmap reorganised around release stages: Stage A local testing (test plan, local readiness, bug list, automated tests), then cloud staging, launch and scale |
 | 2026-11-01 | Roadmap audit: added Phase 7 (global scale, premium experience, reliability, compliance, support, admin, growth) and filled gaps in Phases 1 and 2 |
 | 2026-11-01 | Phase 2 backend: marketplace commission, tipping, seller earnings ledger, analytics fee and tip metrics |

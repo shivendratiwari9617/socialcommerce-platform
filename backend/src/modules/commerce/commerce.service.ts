@@ -20,6 +20,7 @@ import { CreateOrderDto, CreateBookingDto } from './dto/commerce.dto';
 import { LoyaltyService } from '../growth/loyalty.service';
 import { AffiliateService } from '../growth/affiliate.service';
 import { effectivePrice } from '../growth/pricing';
+import { FlagsService } from '../../common/flags/flags.module';
 
 const DEFAULT_COMMISSION_RATE = 0.05;
 const roundMoney = (n: number) => Math.round(n * 100) / 100;
@@ -59,6 +60,7 @@ export class CommerceService {
     private readonly dataSource: DataSource,
     private readonly loyalty: LoyaltyService,
     private readonly affiliate: AffiliateService,
+    private readonly flags: FlagsService,
   ) {
     this.stripe = new Stripe(config.get('STRIPE_SECRET_KEY', 'sk_test_placeholder'), { apiVersion: '2023-10-16' });
     this.paymentsMode = config.get('PAYMENTS_MODE', 'mock') === 'stripe' ? 'stripe' : 'mock';
@@ -103,6 +105,7 @@ export class CommerceService {
   // ── Orders ────────────────────────────────────────────────────────
 
   async createOrder(customerId: string, dto: CreateOrderDto, ipAddress: string) {
+    await this.flags.assertEnabled('checkout', 'Checkout is temporarily unavailable. Please try again soon.');
     const business = await this.bizRepo.findOne({ where: { id: dto.businessId } });
     if (!business) throw new NotFoundException('Business not found');
     if (business.userId === customerId) throw new BadRequestException('You cannot buy from your own business');
@@ -338,6 +341,7 @@ export class CommerceService {
   // ── Bookings ──────────────────────────────────────────────────────
 
   async createBooking(customerId: string, dto: CreateBookingDto, ipAddress: string): Promise<Booking> {
+    await this.flags.assertEnabled('checkout', 'Checkout is temporarily unavailable. Please try again soon.');
     const product = await this.productRepo.findOne({ where: { id: dto.productId } });
     if (!product || product.status !== ProductStatus.ACTIVE) throw new NotFoundException('Service not found');
     if (product.type !== ProductType.SERVICE) throw new BadRequestException('Product is not a bookable service');

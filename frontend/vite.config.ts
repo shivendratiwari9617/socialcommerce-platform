@@ -24,5 +24,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Libraries change rarely, so splitting them lets browsers keep them cached across releases
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (/node_modules\/(@tanstack|axios|zustand)\//.test(id)) return 'vendor-data';
+          if (/node_modules\/(socket\.io-client|engine\.io-client|socket\.io-parser|@socket\.io)\//.test(id)) return 'vendor-realtime';
+          if (/node_modules\/(lucide-react|react-hot-toast|date-fns)\//.test(id)) return 'vendor-ui';
+          return undefined;
+        },
+      },
+    },
   },
 });
